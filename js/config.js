@@ -17,17 +17,17 @@ export const ADMIN_EMAILS = [
 
 // 3) 標題
 export const COURSE_TITLE = "專題討論｜期末影片評分";
-export const COURSE_SUBTITLE = "本學期學習統整影片（約 3 分鐘）";
+export const COURSE_SUBTITLE = "本學期學習統整影片";
 
 // 4) 配分：老師 60%、學生 40%
 export const WEIGHTS = { teacher: 0.6, student: 0.4 };
 
 // 5) 評分向度（每項 1–5 分）
 export const DIMENSIONS = [
-  { name: "內容統整", desc: "本學期所學內容是否完整、正確、有重點" },
-  { name: "反思深度", desc: "個人收穫、改變與未來應用的反思" },
-  { name: "影片美感", desc: "畫面、剪輯、字幕、配樂等整體美感" },
-  { name: "表達與組織", desc: "敘事邏輯、口語清晰、時間掌握（約 3 分鐘）" },
+  { name: "內容統整", desc: "所學內容完整、正確、有重點" },
+  { name: "反思深度", desc: "個人收穫與未來應用" },
+  { name: "影片美感", desc: "畫面、剪輯、字幕、配樂" },
+  { name: "表達與組織", desc: "邏輯清楚、口語清晰" },
 ];
 
 export const SCALE_LABELS = ["待加強", "尚可", "良好", "很好", "優秀"];

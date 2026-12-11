@@ -31,27 +31,27 @@
       <div class="card center">
         <div class="big-emoji">🔒</div>
         <h2>評分已截止</h2>
-        <p class="muted">感謝你的參與！如有問題請洽授課老師。</p>
+        <p class="muted">謝謝參與！</p>
       </div>
     </section>
 
     <!-- 1. 身份與姓名 -->
     <section id="screen-identity" class="screen screen-center" hidden>
       <div class="card identity-card">
-        <h2><span class="step">1</span>你的身份</h2>
+        <h2><span class="step">1</span>身份</h2>
         <div class="role-btns">
           <button class="role-btn" data-role="student"><span>🎓</span>學生</button>
           <button class="role-btn" data-role="teacher"><span>👩‍🏫</span>老師</button>
         </div>
 
         <div id="name-step" class="name-step" hidden>
-          <h2><span class="step">2</span>點選你的名字</h2>
+          <h2><span class="step">2</span>姓名</h2>
           <select id="name-select" class="select-lg"></select>
           <div id="custom-wrap" class="custom-wrap" hidden>
-            <input id="custom-name" class="input-lg" maxlength="20" placeholder="請輸入你的姓名" autocomplete="name" />
-            <button id="custom-go" class="btn btn-primary btn-lg">開始評分</button>
+            <input id="custom-name" class="input-lg" maxlength="20" placeholder="輸入姓名" autocomplete="name" />
+            <button id="custom-go" class="btn btn-primary btn-lg">開始</button>
           </div>
-          <p class="hint">選好後系統會記住你，下次打開不用再選。</p>
+          <p class="hint">選一次即可，系統會記住你</p>
         </div>
       </div>
     </section>
@@ -60,7 +60,7 @@
     <section id="screen-score" class="screen score-layout" hidden>
       <!-- 電腦：左側報告者清單 -->
       <aside class="side-panel">
-        <div class="progress-head"><strong>評分進度</strong><span class="progress-text"></span></div>
+        <div class="progress-head"><strong>進度</strong><span class="progress-text"></span></div>
         <div class="progress"><div class="progress-bar"></div></div>
         <div id="plist" class="plist" aria-label="報告者清單"></div>
         <div class="legend">
@@ -69,7 +69,7 @@
           <span><i class="dot current"></i>目前</span>
           <span class="legend-self"><i class="dot self"></i>本人</span>
         </div>
-        <button class="btn btn-ghost btn-block btn-summary">📋 我的評分總覽</button>
+        <button class="btn btn-ghost btn-block btn-summary">📋 評分總覽</button>
       </aside>
 
       <div class="score-main">
@@ -78,7 +78,7 @@
           <div class="progress-head">
             <span><strong>進度</strong> <span class="progress-text"></span></span>
             <span class="m-links">
-              <button class="link-btn" id="btn-sheet">全部名單</button>
+              <button class="link-btn" id="btn-sheet">名單</button>
               <button class="link-btn btn-summary">總覽</button>
             </span>
           </div>
@@ -112,7 +112,7 @@
         <div id="done-head" class="done-head"></div>
         <div id="missing"></div>
         <div class="table-wrap done-table-wrap"><table id="done-table" class="table"></table></div>
-        <button id="btn-back" class="btn btn-ghost btn-block">← 回到評分頁（可修改）</button>
+        <button id="btn-back" class="btn btn-ghost btn-block">← 返回評分</button>
       </div>
     </section>
   </main>

@@ -26,7 +26,6 @@ const state = {
   store: null,
   raters: [],
   open: true,
-  includeCustom: true,
   tab: "progress",
   filter: "all",
   detailNum: null,
@@ -87,12 +86,11 @@ function bind() {
 
   $("#btn-open").onclick = async () => {
     const next = !state.open;
-    if (!next && !confirm("確定要關閉表單嗎？關閉後評分者將無法再送出。\n（關閉時的排名即為正式結果）")) return;
-    try { await state.store.setOpen(next); toast(next ? "表單已重新開放" : "表單已關閉，排名已定案", "ok"); }
+    if (!next && !confirm("關閉表單？關閉後無法送出，排名即定案")) return;
+    try { await state.store.setOpen(next); toast(next ? "已開放" : "已關閉，排名定案", "ok"); }
     catch (e) { toast(`設定失敗：${e.message}`, "error"); }
   };
 
-  $("#include-custom").onchange = (e) => { state.includeCustom = e.target.checked; renderAll(); };
 
   document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => setTab(t.dataset.tab)));
   document.body.dataset.tab = state.tab;
@@ -111,9 +109,9 @@ function bind() {
   $("#btn-fullscreen").onclick = () => $("#podium-stage").requestFullscreen?.();
 
   $("#btn-delete-all").onclick = async () => {
-    const ans = prompt("此動作會刪除所有評分資料且無法復原。\n請輸入「刪除」確認：");
+    const ans = prompt("將刪除全部評分且無法復原\n輸入「刪除」確認");
     if (ans !== "刪除") return;
-    try { await state.store.deleteAll(); toast("已清除所有評分資料", "ok"); }
+    try { await state.store.deleteAll(); toast("已清除", "ok"); }
     catch (e) { toast(`清除失敗：${e.message}`, "error"); }
   };
 }
@@ -130,7 +128,7 @@ function renderOpen() {
   b.classList.toggle("on", state.open);
   b.setAttribute("aria-checked", state.open);
   $("#open-text").textContent = state.open ? "表單開放中" : "表單已關閉";
-  $("#open-sub").textContent = state.open ? "評分者可以送出評分（排名為即時參考）" : "評分已截止，目前排名為正式結果";
+  $("#open-sub").textContent = state.open ? "可送出評分" : "排名已定案";
 }
 
 // ---------------------------------------------------------------
@@ -149,10 +147,10 @@ function renderStats() {
   const customN = rows.filter((r) => r.custom).length;
 
   $("#stats").innerHTML = [
-    card("整體完成率", `${sumExp ? Math.round((sumDone / sumExp) * 100) : 0}%`, `${sumDone} / ${sumExp} 筆（名單內）`),
-    card("老師完成", `${complete(t)} / ${t.length}`, `已開始 ${started(t)} 位`),
-    card("學生完成", `${complete(s)} / ${s.length}`, `已開始 ${started(s)} 位・未開始 ${s.length - started(s)} 位`),
-    card("已收到評分", `${totalScores} 筆`, customN ? `含名單外 ${customN} 位評分者` : "無名單外評分者"),
+    card("整體完成率", `${sumExp ? Math.round((sumDone / sumExp) * 100) : 0}%`, `${sumDone} / ${sumExp} 筆`),
+    card("老師完成", `${complete(t)} / ${t.length}`, `進行中 ${started(t) - complete(t)} 位`),
+    card("學生完成", `${complete(s)} / ${s.length}`, `未開始 ${s.length - started(s)} 位`),
+    card("評分筆數", `${totalScores}`, customN ? `名單外 ${customN} 人` : "&nbsp;"),
   ].join("");
 
   function card(title, big, sub) {
@@ -171,7 +169,7 @@ function renderProgress() {
   const groups = [
     ["👩‍🏫 老師", rows.filter((r) => r.role === "teacher" && !r.custom).sort(sortFn)],
     ["🎓 學生", rows.filter((r) => r.role === "student" && !r.custom).sort(sortFn)],
-    ["✏️ 名單外（自行輸入）", rows.filter((r) => r.custom).sort(sortFn)],
+    ["✏️ 名單外", rows.filter((r) => r.custom).sort(sortFn)],
   ];
   const cols = STUDENTS.length + 3;
   renderMobileList(groups);
@@ -219,27 +217,26 @@ function renderMobileList(groups) {
         <div class="progress"><div class="progress-bar ${full ? "" : "warn"}" style="width:${pct}%"></div></div>
         <div class="m-miss"><span>${missingText(r)}</span><span class="muted">${at ? at.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" }) : ""}</span></div>
       </div>`;
-    }).join("")}`).join("") || `<p class="muted center">沒有符合的評分者 🎉</p>`;
+    }).join("")}`).join("") || `<p class="muted center">全部完成 🎉</p>`;
 }
 
 function copyMissing() {
   const rows = completionRows(state.raters, STUDENTS, TEACHERS).filter((r) => !r.custom && r.done < r.expected);
-  if (!rows.length) { toast("所有人都已完成 🎉", "ok"); return; }
+  if (!rows.length) { toast("全部完成 🎉", "ok"); return; }
   const text = rows.map((r) => `${roleLabel(r.role)} ${pad(r.num)} ${r.name}：${missingText(r)}`).join("\n");
-  navigator.clipboard.writeText(text).then(() => toast(`已複製 ${rows.length} 位未完成名單`, "ok"), () => alert(text));
+  navigator.clipboard.writeText(text).then(() => toast(`已複製 ${rows.length} 位`, "ok"), () => alert(text));
 }
 
 // ---------------------------------------------------------------
 // 排名
 // ---------------------------------------------------------------
 function getResults() {
-  return computeResults(state.raters, STUDENTS, N_DIMS, WEIGHTS, { includeCustom: state.includeCustom });
+  return computeResults(state.raters, STUDENTS, N_DIMS, WEIGHTS);
 }
 
 function renderRanking() {
   const results = getResults();
-  $("#rank-note").innerHTML = `最終分數 = 老師平均 × ${WEIGHTS.teacher * 100}% + 學生平均 × ${WEIGHTS.student * 100}%（換算 100 分；學生自評不計；只有一組有評分時以該組計算）。` +
-    (state.open ? ` <b class="warn-text">表單開放中，排名為即時參考。</b>` : ` <b class="ok-text">表單已關閉，此為正式排名。</b>`);
+  $("#rank-note").textContent = `最終分數 = 老師平均 × ${WEIGHTS.teacher * 100}% + 學生平均 × ${WEIGHTS.student * 100}%`;
 
   if (isDesktop()) renderRankDesktop(results);
   else renderRankMobile(results);
@@ -264,15 +261,15 @@ function renderRankDesktop(results) {
   });
 
   $("#rank-table").innerHTML = `
-    <thead><tr><th>名次</th><th>號</th><th>報告者</th><th>最終分數</th><th>老師（人數）</th><th>學生（人數）</th>
+    <thead><tr><th>名次</th><th>號</th><th>報告者</th><th>最終分數</th><th>老師</th><th>學生</th>
       ${DIMENSIONS.map((d) => `<th>${esc(d.name)}</th>`).join("")}</tr></thead>
     <tbody>${results.map((r) => `
       <tr data-num="${r.num}" class="${r.num === state.detailNum ? "selected" : ""}">
         <td>${r.rank ? `${MEDAL[r.rank] ?? ""} ${r.rank}` : "—"}</td>
         <td>${pad(r.num)}</td><td><b>${esc(r.name)}</b></td>
         <td><b>${fmt(r.final, 2)}</b></td>
-        <td>${fmt(r.teacherAvg)}（${r.teacherCount}）</td>
-        <td>${fmt(r.studentAvg)}（${r.studentCount}）</td>
+        <td>${fmt(r.teacherAvg)}</td>
+        <td>${fmt(r.studentAvg)}</td>
         ${r.dimAll.map((v) => `<td>${fmt(v, 2)}</td>`).join("")}
       </tr>`).join("")}</tbody>`;
   $("#rank-table").querySelectorAll("tbody tr").forEach((tr) => (tr.onclick = () => showDetail(Number(tr.dataset.num))));
@@ -284,15 +281,15 @@ function renderRankDesktop(results) {
 function showDetail(num) {
   state.detailNum = num;
   const r = getResults().find((x) => x.num === num);
-  $("#detail-title").textContent = `${pad(r.num)} ${r.name}｜各向度平均（1–5 分）`;
+  $("#detail-title").textContent = `${pad(r.num)} ${r.name}`;
   $("#rank-table").querySelectorAll("tbody tr").forEach((tr) => tr.classList.toggle("selected", Number(tr.dataset.num) === num));
   drawChart("radar", "radar-chart", {
     type: "radar",
     data: {
       labels: DIMENSIONS.map((d) => d.name),
       datasets: [
-        { label: `老師（${r.teacherCount} 人）`, data: r.dimTeacher, borderColor: "#3f6fd8", backgroundColor: "rgba(63,111,216,.15)" },
-        { label: `學生（${r.studentCount} 人）`, data: r.dimStudent, borderColor: "#2f9e66", backgroundColor: "rgba(47,158,102,.15)" },
+        { label: `老師（${r.teacherCount}）`, data: r.dimTeacher, borderColor: "#3f6fd8", backgroundColor: "rgba(63,111,216,.15)" },
+        { label: `學生（${r.studentCount}）`, data: r.dimStudent, borderColor: "#2f9e66", backgroundColor: "rgba(47,158,102,.15)" },
       ],
     },
     options: { maintainAspectRatio: false, scales: { r: { min: 0, max: 5, ticks: { stepSize: 1 } } }, animation: { duration: 300 } },

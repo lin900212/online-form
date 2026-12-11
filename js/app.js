@@ -39,7 +39,7 @@ async function init() {
   try {
     state.store = await createStore();
   } catch (e) {
-    $("#screen-loading").innerHTML = `<div class="card center"><h2>無法連線</h2><p class="muted">請檢查網路後重新整理。</p></div>`;
+    $("#screen-loading").innerHTML = `<div class="card center"><h2>無法連線</h2><p class="muted">請檢查網路後重新整理</p></div>`;
     return;
   }
   if (state.store.mode === "demo") $("#demo-banner").hidden = false;
@@ -88,9 +88,9 @@ function bindIdentity() {
       document.querySelectorAll(".role-btn").forEach((b) => b.classList.toggle("active", b === btn));
       const list = role === "teacher" ? TEACHERS : STUDENTS;
       $("#name-select").innerHTML =
-        `<option value="">— 請點選你的名字 —</option>` +
+        `<option value="">— 選擇姓名 —</option>` +
         list.map((p) => `<option value="${p.num}">${pad(p.num)}　${esc(p.name)}</option>`).join("") +
-        `<option value="__custom">✏️ 名單上沒有我（自行輸入）</option>`;
+        `<option value="__custom">✏️ 不在名單，自行輸入</option>`;
       $("#custom-wrap").hidden = true;
       $("#name-step").hidden = false;
     });
@@ -130,7 +130,7 @@ async function enterAs(rater, { silent = false } = {}) {
   } catch (e) {
     console.error(e);
     state.scores = {};
-    toast("無法讀取先前的評分紀錄，請檢查網路", "error");
+    toast("讀取紀錄失敗，請檢查網路", "error");
   }
   // 從第 1 位開始找第一個未評分的人
   const first = nextUnfilled(STUDENTS, STUDENTS[STUDENTS.length - 1].num, isFilled, rater);
@@ -140,13 +140,13 @@ async function enterAs(rater, { silent = false } = {}) {
     state.view = "score";
     setCurrent(first);
   }
-  if (!silent) toast(`已記住你：${rater.name}（${roleLabel(rater.role)}）`, "ok");
+  if (!silent) toast(`歡迎，${rater.name}`, "ok");
   route();
 }
 
 function changeIdentity() {
-  if (state.pending.size) { toast("還有評分正在送出，請稍候再更換", "warn"); return; }
-  if (!confirm("要更換評分者身份嗎？")) return;
+  if (state.pending.size) { toast("送出中，請稍候", "warn"); return; }
+  if (!confirm("確定更換身份？")) return;
   localStorage.removeItem(LS_RATER);
   Object.assign(state, { rater: null, raterId: null, scores: {}, current: null, view: "identity" });
   $("#name-step").hidden = true;
@@ -297,11 +297,11 @@ function renderScore() {
   const p = studentByNum.get(state.current);
   const filled = isFilled(state.current);
   $("#presenter-card").innerHTML = `
-    <span class="pc-num">第 ${pad(p.num)} 號報告者</span>
+    <span class="pc-num">${pad(p.num)} 號</span>
     <span class="pc-name"><span class="pc-n">${pad(p.num)}</span>${esc(p.name)}<span class="pc-caret">▾</span></span>
     ${filled
-      ? `<span class="badge badge-done">✅ 已評過，修改會覆蓋原分數</span>`
-      : `<span class="badge badge-todo">尚未評分</span>`}`;
+      ? `<span class="badge badge-done">✅ 已評，可修改</span>`
+      : `<span class="badge badge-todo">未評</span>`}`;
   $("#btn-prev").disabled = neighbor(-1) == null;
   $("#btn-next").disabled = neighbor(1) == null;
 
@@ -330,29 +330,29 @@ function renderSubmit() {
   const name = `${pad(state.current)} ${studentByNum.get(state.current).name}`;
   btn.disabled = missing > 0;
   btn.textContent = missing > 0
-    ? `還有 ${missing} 項未評分`
-    : isFilled(state.current) ? `更新「${name}」的評分` : `送出「${name}」的評分`;
+    ? `尚有 ${missing} 項未選`
+    : isFilled(state.current) ? `更新　${name}` : `送出　${name}`;
 }
 
 function submit() {
   const num = state.current;
   const dims = [...state.sel];
   if (dims.some((v) => v == null) || isSelf(state.rater, num)) return;
-  if (state.pending.has(num)) { toast("這位的評分正在送出中，請稍候", "warn"); return; }
+  if (state.pending.has(num)) { toast("送出中，請稍候", "warn"); return; }
 
   const k = pkey(num);
   const prev = state.scores[k];
-  if (prev && prev.d.join() === dims.join()) { toast("分數沒有變更", "warn"); return; }
+  if (prev && prev.d.join() === dims.join()) { toast("分數未變更", "warn"); return; }
 
   // 樂觀更新：先亮燈、先跳下一位，背景送出
   state.scores[k] = { d: dims, at: Date.now() };
   state.pending.add(num);
   state.flash = num;
   const total = dims.reduce((a, b) => a + b, 0);
-  toast(`✅ 已${prev ? "更新" : "送出"}：<b>${esc(label(num))}</b>（${total} / ${MAX} 分）`, "ok", 3500);
+  toast(`✅ 已${prev ? "更新" : "送出"}　<b>${esc(label(num))}</b>（${total} 分）`, "ok", 3500);
 
   const slow = setTimeout(() => {
-    if (state.pending.has(num)) toast(`⏳ ${esc(label(num))} 網路較慢，仍在同步中…`, "warn");
+    if (state.pending.has(num)) toast(`⏳ ${esc(label(num))} 同步中…`, "warn");
   }, 8000);
 
   state.store.saveScore(state.raterId, state.rater, num, dims)
@@ -364,8 +364,8 @@ function submit() {
       console.error(e);
       state.pending.delete(num);
       if (prev) state.scores[k] = prev; else delete state.scores[k];
-      const reason = e?.code === "permission-denied" ? "表單可能已截止" : "網路問題";
-      toast(`❌ <b>${esc(label(num))}</b> 的評分沒有送出成功（${reason}），請再送一次`, "error", 6000);
+      const reason = e?.code === "permission-denied" ? "（已截止）" : "";
+      toast(`❌ <b>${esc(label(num))}</b> 送出失敗${reason}，請重送`, "error", 6000);
       setCurrent(num);
       state.sel = dims;
       state.view = "score";
@@ -391,13 +391,13 @@ function renderDone() {
   const pendingN = state.pending.size;
 
   $("#done-head").innerHTML = missing.length === 0
-    ? `<div class="big-emoji">🎉</div><h2>你已完成全部 ${expected.length} 位報告者的評分</h2>
-       <p class="muted">${pendingN ? `⏳ 還有 ${pendingN} 筆正在同步，請先不要關閉網頁` : "所有評分皆已成功送出，謝謝你！"}</p>`
-    : `<div class="big-emoji">📝</div><h2>還有 ${missing.length} 位尚未評分</h2>
+    ? `<div class="big-emoji">🎉</div><h2>全部完成（${expected.length} 位）</h2>
+       <p class="muted">${pendingN ? `⏳ ${pendingN} 筆同步中，請勿關閉` : "已全部送出，謝謝！"}</p>`
+    : `<div class="big-emoji">📝</div><h2>尚有 ${missing.length} 位未評</h2>
        <p class="muted">已完成 ${expected.length - missing.length} / ${expected.length}</p>`;
 
   $("#missing").innerHTML = missing.length
-    ? `<div class="missing-box"><b>尚未評分（點擊前往）：</b><div class="missing-list">
+    ? `<div class="missing-box"><b>未評（點擊前往）</b><div class="missing-list">
         ${missing.map((s) => `<button class="btn btn-warn btn-sm" data-num="${s.num}">${esc(label(s.num))}</button>`).join("")}
        </div></div>`
     : "";
@@ -408,7 +408,7 @@ function renderDone() {
     <tbody>${STUDENTS.map((s) => {
       const self = isSelf(state.rater, s.num);
       const sc = state.scores[pkey(s.num)];
-      const status = self ? "🚫 本人" : !sc ? "⚪ 未評" : state.pending.has(s.num) ? "⏳ 同步中" : "✅ 已送出";
+      const status = self ? "本人" : !sc ? "⚪" : state.pending.has(s.num) ? "⏳" : "✅";
       return `<tr class="${self ? "row-self" : sc ? "" : "row-missing"}" data-num="${s.num}">
         <td>${pad(s.num)}</td><td>${esc(s.name)}</td>
         ${DIMENSIONS.map((_, i) => `<td>${sc ? sc.d[i] : ""}</td>`).join("")}

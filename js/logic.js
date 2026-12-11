@@ -53,11 +53,10 @@ const mean = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length 
  * raters: [{ id, role, name, num, custom, scores: { p3: { d: [..], at } } }]
  * 回傳依最終分數排序的陣列（含並列名次）
  */
-export function computeResults(raters, students, nDims, weights, { includeCustom = true } = {}) {
+export function computeResults(raters, students, nDims, weights) {
   const map = new Map(students.map((s) => [s.num, { t: [], s: [] }]));
 
   for (const r of raters) {
-    if (!includeCustom && r.custom) continue;
     for (const [k, v] of Object.entries(r.scores || {})) {
       const num = Number(k.slice(1));
       const bucket = map.get(num);

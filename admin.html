@@ -14,7 +14,6 @@
     <div class="topbar-inner wide">
       <div class="brand">
         <h1 id="title">評分後台</h1>
-        <p class="muted">管理者專用</p>
       </div>
       <div id="account" class="who" hidden></div>
     </div>
@@ -27,17 +26,17 @@
     <section id="screen-login" class="screen screen-center" hidden>
       <div class="card center narrow">
         <div class="big-emoji">🔐</div>
-        <h2>請使用老師的 Google 帳號登入</h2>
-        <button id="btn-login" class="btn btn-primary btn-lg">使用 Google 帳號登入</button>
+        <h2>老師登入</h2>
+        <button id="btn-login" class="btn btn-primary btn-lg">Google 登入</button>
       </div>
     </section>
 
     <section id="screen-denied" class="screen screen-center" hidden>
       <div class="card center narrow">
         <div class="big-emoji">⛔</div>
-        <h2>此帳號沒有管理權限</h2>
+        <h2>此帳號無管理權限</h2>
         <p id="denied-email" class="muted"></p>
-        <button id="btn-logout2" class="btn btn-ghost">換一個帳號</button>
+        <button id="btn-logout2" class="btn btn-ghost">換帳號</button>
       </div>
     </section>
 
@@ -61,7 +60,7 @@
               <button class="active" data-f="all">全部</button>
               <button data-f="incomplete">只看未完成</button>
             </div>
-            <button id="btn-copy-missing" class="btn btn-ghost btn-sm">📋 複製未完成名單</button>
+            <button id="btn-copy-missing" class="btn btn-ghost btn-sm">📋 複製未完成</button>
           </div>
           <!-- 電腦：矩陣 -->
           <div class="matrix-wrap desktop-only"><table id="matrix" class="matrix"></table></div>
@@ -79,7 +78,7 @@
               <div id="rank-cards" class="rank-cards mobile-only"></div>
             </div>
             <div id="detail" class="detail desktop-only">
-              <h3 id="detail-title">點選報告者查看各向度</h3>
+              <h3 id="detail-title">各向度平均</h3>
               <div class="radar-box"><canvas id="radar-chart"></canvas></div>
             </div>
           </div>
@@ -88,7 +87,7 @@
         <section id="tab-podium" class="tab-panel" hidden>
           <div class="panel-head">
             <button id="btn-reveal" class="btn btn-primary">🎉 揭曉前三名</button>
-            <button id="btn-fullscreen" class="btn btn-ghost btn-sm">⛶ 全螢幕（投影用）</button>
+            <button id="btn-fullscreen" class="btn btn-ghost btn-sm">⛶ 全螢幕</button>
           </div>
           <div id="podium-stage" class="podium-stage"></div>
         </section>
@@ -113,21 +112,18 @@
     <div class="ctrl-block">
       <div class="switch-wrap">
         <button id="btn-open" class="switch" role="switch" aria-checked="true"><span></span></button>
-        <div><b id="open-text">表單開放中</b><div class="muted small" id="open-sub">評分者可以送出評分</div></div>
+        <div><b id="open-text">表單開放中</b><div class="muted small" id="open-sub"></div></div>
       </div>
     </div>
-    <div class="ctrl-block">
-      <label class="check"><input type="checkbox" id="include-custom" checked /> 計入「自行輸入名字」的評分者</label>
-    </div>
     <div class="ctrl-block ctrl-btns">
-      <div class="muted small">匯出</div>
-      <button id="btn-export-raw" class="btn btn-ghost btn-sm">⬇️ 評分明細 CSV</button>
-      <button id="btn-export-rank" class="btn btn-ghost btn-sm">⬇️ 排名 CSV</button>
+      <div class="muted small">匯出 CSV</div>
+      <button id="btn-export-raw" class="btn btn-ghost btn-sm">⬇️ 評分明細</button>
+      <button id="btn-export-rank" class="btn btn-ghost btn-sm">⬇️ 排名</button>
     </div>
     <details class="ctrl-block danger">
-      <summary>⚠️ 危險區域</summary>
-      <p class="muted small">清除所有評分資料（測試完、或下一個班級使用前）。無法復原，建議先匯出 CSV。</p>
-      <button id="btn-delete-all" class="btn btn-danger btn-sm">清除所有評分資料</button>
+      <summary>⚠️ 清除資料</summary>
+      <p class="muted small">無法復原，請先匯出</p>
+      <button id="btn-delete-all" class="btn btn-danger btn-sm">清除全部評分</button>
     </details>
   </div>
 
