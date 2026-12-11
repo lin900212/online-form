@@ -6,7 +6,7 @@ service cloud.firestore {
     function isAdmin() {
       return request.auth != null
         && request.auth.token.email_verified == true
-        && request.auth.token.email in ['teacher@example.com'];
+        && request.auth.token.email in ['lin900212@gmail.com', 'poshenghuang@gmail.com'];
     }
 
     function formOpen() {

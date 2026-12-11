@@ -4,15 +4,16 @@
 
 // 1) Firebase 設定（從 Firebase 主控台複製貼上；留空 = 示範模式，資料只存在本機瀏覽器）
 export const firebaseConfig = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  appId: "",
+  apiKey: "AIzaSyAufsQtsdzLS84iPLVlLvfTa1Waf8XLSTw",
+  authDomain: "lin900212-online-form.firebaseapp.com",
+  projectId: "lin900212-online-form",
+  appId: "1:641424278121:web:d00a2f12bc06d2511558f8",
 };
 
 // 2) 可以進入後台的老師 Google 帳號（要和 firestore.rules 裡的名單一致）
 export const ADMIN_EMAILS = [
-  "teacher@example.com",
+  "lin900212@gmail.com",
+  "poshenghuang@gmail.com",
 ];
 
 // 3) 標題
