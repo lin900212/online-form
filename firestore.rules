@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 可進入後台的老師帳號（要和 js/config.js 的 ADMIN_EMAILS 一致）
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['teacher@example.com'];
+    }
+
+    function formOpen() {
+      let path = /databases/$(database)/documents/meta/settings;
+      return !exists(path) || get(path).data.open != false;
+    }
+
+    function validRater() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['role', 'name', 'num', 'custom', 'scores', 'updatedAt'])
+        && d.role in ['teacher', 'student']
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 30
+        && d.scores is map && d.scores.size() <= 200;
+    }
+
+    // 表單開關
+    match /meta/settings {
+      allow get: if true;
+      allow write: if isAdmin();
+    }
+
+    // 每位評分者一份文件，內含他給每位報告者的分數
+    match /raters/{raterId} {
+      allow get: if true;               // 評分者讀回自己的進度
+      allow list: if isAdmin();         // 只有老師能列出全部（排名）
+      allow create, update: if formOpen() && validRater();
+      allow delete: if isAdmin();
+    }
+  }
+}

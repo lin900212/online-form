@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>影片評分</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <h1 id="title">影片評分</h1>
+        <p id="subtitle" class="muted"></p>
+      </div>
+      <div id="who" class="who" hidden></div>
+    </div>
+  </header>
+
+  <div id="demo-banner" class="banner" hidden>示範模式：資料只存在這個瀏覽器。設定 Firebase 後才會正式上線。</div>
+
+  <main class="container">
+    <!-- 載入中 -->
+    <section id="screen-loading" class="screen">
+      <div class="card center"><div class="spinner"></div><p>載入中…</p></div>
+    </section>
+
+    <!-- 表單關閉 -->
+    <section id="screen-closed" class="screen" hidden>
+      <div class="card center">
+        <div class="big-emoji">🔒</div>
+        <h2>評分已截止</h2>
+        <p class="muted">感謝你的參與！如有問題請洽授課老師。</p>
+      </div>
+    </section>
+
+    <!-- 1. 身份與姓名 -->
+    <section id="screen-identity" class="screen" hidden>
+      <div class="card">
+        <h2><span class="step">1</span>你的身份</h2>
+        <div class="role-btns">
+          <button class="role-btn" data-role="student"><span>🎓</span>學生</button>
+          <button class="role-btn" data-role="teacher"><span>👩‍🏫</span>老師</button>
+        </div>
+      </div>
+
+      <div id="name-step" class="card" hidden>
+        <h2><span class="step">2</span>點選你的名字</h2>
+        <select id="name-select" class="select-lg"></select>
+        <div id="custom-wrap" class="custom-wrap" hidden>
+          <input id="custom-name" class="input-lg" maxlength="20" placeholder="請輸入你的姓名" autocomplete="name" />
+          <button id="custom-go" class="btn btn-primary btn-lg">開始評分</button>
+        </div>
+        <p class="hint">選好後系統會記住你，下次打開不用再選。</p>
+      </div>
+    </section>
+
+    <!-- 2. 評分 -->
+    <section id="screen-score" class="screen" hidden>
+      <div class="card">
+        <div class="progress-head">
+          <strong>評分進度</strong>
+          <span id="progress-text"></span>
+        </div>
+        <div class="progress"><div id="progress-bar"></div></div>
+        <div id="chips" class="chips" aria-label="報告者清單"></div>
+        <div class="legend">
+          <span><i class="dot done"></i>已評分</span>
+          <span><i class="dot todo"></i>未評分</span>
+          <span><i class="dot current"></i>目前</span>
+          <span id="legend-self"><i class="dot self"></i>本人</span>
+        </div>
+        <button id="btn-summary" class="btn btn-ghost btn-block">📋 我的評分總覽</button>
+      </div>
+
+      <div class="card">
+        <label class="field-label" for="presenter-select">報告者</label>
+        <select id="presenter-select" class="select-lg"></select>
+
+        <div id="presenter-card" class="presenter-card"></div>
+
+        <div id="dims"></div>
+
+        <div class="total-line">合計 <strong id="total">—</strong> / <span id="total-max"></span></div>
+
+        <button id="btn-submit" class="btn btn-primary btn-lg btn-block" disabled></button>
+      </div>
+    </section>
+
+    <!-- 3. 總覽 -->
+    <section id="screen-done" class="screen" hidden>
+      <div class="card">
+        <div id="done-head" class="center"></div>
+        <div id="missing"></div>
+        <div class="table-wrap"><table id="done-table" class="table"></table></div>
+        <button id="btn-back" class="btn btn-ghost btn-block">← 回到評分頁（可修改）</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

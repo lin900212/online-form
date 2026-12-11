@@ -1,0 +1,364 @@
+import { COURSE_TITLE, DIMENSIONS, STUDENTS, TEACHERS, WEIGHTS } from "./config.js";
+import { createStore } from "./store.js";
+import { pkey, pad, roleLabel, isSelf, computeResults, completionRows, toPercent, fmt, esc, toDate } from "./logic.js";
+
+const $ = (s) => document.querySelector(s);
+const N_DIMS = DIMENSIONS.length;
+const MEDAL = { 1: "🥇", 2: "🥈", 3: "🥉" };
+
+const state = {
+  store: null,
+  raters: [],
+  open: true,
+  includeCustom: true,
+  tab: "progress",
+  filter: "all",
+  detailNum: null,
+  charts: {},
+  unsub: null,
+  unsubSettings: null,
+  podiumShown: false,
+};
+
+init();
+
+async function init() {
+  $("#title").textContent = `${COURSE_TITLE}｜後台`;
+  state.store = await createStore();
+  if (state.store.mode === "demo") $("#demo-banner").hidden = false;
+  bind();
+
+  state.store.onAuth((user) => {
+    state.unsub?.(); state.unsub = null;
+    state.unsubSettings?.(); state.unsubSettings = null;
+    renderAccount(user);
+    if (!user) return show("login");
+    if (!user.isAdmin) { $("#denied-email").textContent = user.email; return show("denied"); }
+    show("dash");
+    state.unsubSettings = state.store.watchSettings(({ open }) => { state.open = open; renderOpen(); renderAll(); });
+    state.unsub = state.store.watchAllRaters(
+      (raters) => { state.raters = raters; renderAll(); },
+      (e) => toast(`讀取失敗：${e.message}`, "error", 6000)
+    );
+  });
+}
+
+function show(name) {
+  for (const el of document.querySelectorAll(".screen")) el.hidden = el.id !== `screen-${name}`;
+}
+
+function renderAccount(user) {
+  const el = $("#account");
+  if (!user || state.store.mode === "demo") { el.hidden = !user; el.innerHTML = user ? `<span>${esc(user.email)}</span>` : ""; return; }
+  el.hidden = false;
+  el.innerHTML = `<span>${esc(user.email)}</span><button class="link-btn" id="btn-logout">登出</button>`;
+  $("#btn-logout").onclick = () => state.store.signOut();
+}
+
+// ---------------------------------------------------------------
+// 事件
+// ---------------------------------------------------------------
+function bind() {
+  $("#btn-login").onclick = () => state.store.signIn().catch((e) => toast(`登入失敗：${e.message}`, "error"));
+  $("#btn-logout2").onclick = () => state.store.signOut();
+
+  $("#btn-open").onclick = async () => {
+    const next = !state.open;
+    if (!next && !confirm("確定要關閉表單嗎？關閉後評分者將無法再送出。\n（關閉時的排名即為正式結果）")) return;
+    try { await state.store.setOpen(next); toast(next ? "表單已重新開放" : "表單已關閉，排名已定案", "ok"); }
+    catch (e) { toast(`設定失敗：${e.message}`, "error"); }
+  };
+
+  $("#include-custom").onchange = (e) => { state.includeCustom = e.target.checked; renderAll(); };
+
+  document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => {
+    state.tab = t.dataset.tab;
+    document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === t));
+    document.querySelectorAll(".tab-panel").forEach((p) => (p.hidden = p.id !== `tab-${state.tab}`));
+    renderAll();
+  }));
+
+  $("#filter").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    state.filter = b.dataset.f;
+    $("#filter").querySelectorAll("button").forEach((x) => x.classList.toggle("active", x === b));
+    renderProgress();
+  };
+
+  $("#btn-copy-missing").onclick = copyMissing;
+  $("#btn-export-raw").onclick = exportRaw;
+  $("#btn-export-rank").onclick = exportRank;
+  $("#btn-reveal").onclick = revealPodium;
+  $("#btn-fullscreen").onclick = () => $("#podium-stage").requestFullscreen?.();
+
+  $("#btn-delete-all").onclick = async () => {
+    const ans = prompt("此動作會刪除所有評分資料且無法復原。\n請輸入「刪除」確認：");
+    if (ans !== "刪除") return;
+    try { await state.store.deleteAll(); toast("已清除所有評分資料", "ok"); }
+    catch (e) { toast(`清除失敗：${e.message}`, "error"); }
+  };
+}
+
+function renderAll() {
+  renderStats();
+  if (state.tab === "progress") renderProgress();
+  if (state.tab === "ranking") renderRanking();
+  if (state.tab === "podium") renderPodium(state.podiumShown);
+}
+
+function renderOpen() {
+  const b = $("#btn-open");
+  b.classList.toggle("on", state.open);
+  b.setAttribute("aria-checked", state.open);
+  $("#open-text").textContent = state.open ? "表單開放中" : "表單已關閉";
+  $("#open-sub").textContent = state.open ? "評分者可以送出評分（排名為即時參考）" : "評分已截止，目前排名為正式結果";
+}
+
+// ---------------------------------------------------------------
+// 統計
+// ---------------------------------------------------------------
+function renderStats() {
+  const rows = completionRows(state.raters, STUDENTS, TEACHERS);
+  const roster = rows.filter((r) => !r.custom);
+  const group = (role) => roster.filter((r) => r.role === role);
+  const complete = (list) => list.filter((r) => r.done >= r.expected).length;
+  const started = (list) => list.filter((r) => r.done > 0).length;
+  const sumDone = roster.reduce((a, r) => a + r.done, 0);
+  const sumExp = roster.reduce((a, r) => a + r.expected, 0);
+  const totalScores = state.raters.reduce((a, r) => a + Object.keys(r.scores || {}).length, 0);
+  const t = group("teacher"), s = group("student");
+  const customN = rows.filter((r) => r.custom).length;
+
+  $("#stats").innerHTML = [
+    card("整體完成率", `${sumExp ? Math.round((sumDone / sumExp) * 100) : 0}%`, `${sumDone} / ${sumExp} 筆（名單內）`),
+    card("老師完成", `${complete(t)} / ${t.length}`, `已開始 ${started(t)} 位`),
+    card("學生完成", `${complete(s)} / ${s.length}`, `已開始 ${started(s)} 位・未開始 ${s.length - started(s)} 位`),
+    card("已收到評分", `${totalScores} 筆`, customN ? `含名單外 ${customN} 位評分者` : "無名單外評分者"),
+  ].join("");
+
+  function card(title, big, sub) {
+    return `<div class="stat card"><div class="muted small">${title}</div><div class="stat-big">${big}</div><div class="muted small">${sub}</div></div>`;
+  }
+}
+
+// ---------------------------------------------------------------
+// 填寫狀況矩陣
+// ---------------------------------------------------------------
+function renderProgress() {
+  let rows = completionRows(state.raters, STUDENTS, TEACHERS);
+  if (state.filter === "incomplete") rows = rows.filter((r) => r.done < r.expected);
+
+  const sortFn = (a, b) => (a.done >= a.expected) - (b.done >= b.expected) || a.done - b.done || (a.num ?? 0) - (b.num ?? 0);
+  const groups = [
+    ["👩‍🏫 老師", rows.filter((r) => r.role === "teacher" && !r.custom).sort(sortFn)],
+    ["🎓 學生", rows.filter((r) => r.role === "student" && !r.custom).sort(sortFn)],
+    ["✏️ 名單外（自行輸入）", rows.filter((r) => r.custom).sort(sortFn)],
+  ];
+  const cols = STUDENTS.length + 3;
+
+  $("#matrix").innerHTML = `
+    <thead><tr>
+      <th class="sticky">評分者</th><th>完成</th><th>最後送出</th>
+      ${STUDENTS.map((s) => `<th title="${esc(s.name)}">${s.num}<div class="th-name">${esc(s.name)}</div></th>`).join("")}
+    </tr></thead>
+    <tbody>${groups.map(([title, list]) => !list.length ? "" : `
+      <tr class="group-row"><td class="sticky" colspan="${cols}">${title}（${list.length}）</td></tr>
+      ${list.map((r) => {
+        const full = r.done >= r.expected;
+        const pct = r.expected ? (r.done / r.expected) * 100 : 0;
+        const at = toDate(r.doc?.updatedAt);
+        return `<tr class="${full ? "" : r.done ? "row-partial" : "row-none"}">
+          <td class="sticky name-cell">${r.custom ? "" : `<span class="muted">${pad(r.num)}</span> `}${esc(r.name)}${r.custom ? ` <span class="tag">${roleLabel(r.role)}</span>` : ""}</td>
+          <td class="nowrap"><div class="mini-bar"><div style="width:${pct}%" class="${full ? "full" : ""}"></div></div>${r.done}/${r.expected}</td>
+          <td class="nowrap muted small">${at ? at.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" }) : "—"}</td>
+          ${STUDENTS.map((s) => isSelf(r, s.num) ? `<td class="c self">—</td>` : r.filled.has(s.num) ? `<td class="c ok">✓</td>` : `<td class="c miss"></td>`).join("")}
+        </tr>`;
+      }).join("")}`).join("")}
+    </tbody>`;
+}
+
+function copyMissing() {
+  const rows = completionRows(state.raters, STUDENTS, TEACHERS).filter((r) => !r.custom && r.done < r.expected);
+  if (!rows.length) { toast("所有人都已完成 🎉", "ok"); return; }
+  const text = rows.map((r) => {
+    const miss = STUDENTS.filter((s) => !isSelf(r, s.num) && !r.filled.has(s.num)).map((s) => s.num);
+    return `${roleLabel(r.role)} ${pad(r.num)} ${r.name}：${r.done === 0 ? "尚未開始" : `缺 ${miss.join("、")} 號`}`;
+  }).join("\n");
+  navigator.clipboard.writeText(text).then(() => toast(`已複製 ${rows.length} 位未完成名單`, "ok"), () => alert(text));
+}
+
+// ---------------------------------------------------------------
+// 排名
+// ---------------------------------------------------------------
+function getResults() {
+  return computeResults(state.raters, STUDENTS, N_DIMS, WEIGHTS, { includeCustom: state.includeCustom });
+}
+
+function renderRanking() {
+  const results = getResults();
+  $("#rank-note").innerHTML = `最終分數 = 老師平均 × ${WEIGHTS.teacher * 100}% + 學生平均 × ${WEIGHTS.student * 100}%（各組平均換算為 100 分；學生自評不計）。只有一組有評分時，以該組分數計算。` +
+    (state.open ? ` <b class="warn-text">表單仍開放中，排名為即時參考。</b>` : ` <b class="ok-text">表單已關閉，此為正式排名。</b>`);
+
+  const ranked = results.filter((r) => r.final != null);
+  const color = (r) => r.rank === 1 ? "#e3b23c" : r.rank === 2 ? "#a7b1bd" : r.rank === 3 ? "#c98a55" : "#9db4ea";
+  $(".chart-box").style.height = `${Math.max(160, ranked.length * 30 + 40)}px`;
+  drawChart("rank", "rank-chart", {
+    type: "bar",
+    data: {
+      labels: ranked.map((r) => `${r.rank}. ${r.name}`),
+      datasets: [{ label: "最終分數", data: ranked.map((r) => +r.final.toFixed(2)), backgroundColor: ranked.map(color), borderRadius: 6 }],
+    },
+    options: {
+      indexAxis: "y", maintainAspectRatio: false, animation: { duration: 400 },
+      scales: { x: { min: 0, max: 100 } },
+      plugins: { legend: { display: false } },
+      onClick: (_, els) => { if (els[0]) showDetail(ranked[els[0].index].num); },
+    },
+  });
+
+  $("#rank-table").innerHTML = `
+    <thead><tr><th>名次</th><th>號</th><th>報告者</th><th>最終分數</th><th>老師平均（人數）</th><th>學生平均（人數）</th>
+      ${DIMENSIONS.map((d) => `<th>${esc(d.name)}</th>`).join("")}</tr></thead>
+    <tbody>${results.map((r) => `
+      <tr data-num="${r.num}" class="${r.num === state.detailNum ? "selected" : ""}">
+        <td>${r.rank ? `${MEDAL[r.rank] ?? ""} ${r.rank}` : "—"}</td>
+        <td>${pad(r.num)}</td><td><b>${esc(r.name)}</b></td>
+        <td><b>${fmt(r.final, 2)}</b></td>
+        <td>${fmt(r.teacherAvg)}（${r.teacherCount}）</td>
+        <td>${fmt(r.studentAvg)}（${r.studentCount}）</td>
+        ${r.dimAll.map((v) => `<td>${fmt(v, 2)}</td>`).join("")}
+      </tr>`).join("")}</tbody>`;
+  $("#rank-table").querySelectorAll("tbody tr").forEach((tr) => (tr.onclick = () => showDetail(Number(tr.dataset.num))));
+
+  if (state.detailNum != null) showDetail(state.detailNum, false);
+}
+
+function showDetail(num, scroll = true) {
+  state.detailNum = num;
+  const r = getResults().find((x) => x.num === num);
+  $("#detail").hidden = false;
+  $("#detail-title").textContent = `${pad(r.num)} ${r.name}｜各向度平均（1–5 分）`;
+  $("#rank-table").querySelectorAll("tbody tr").forEach((tr) => tr.classList.toggle("selected", Number(tr.dataset.num) === num));
+  drawChart("radar", "radar-chart", {
+    type: "radar",
+    data: {
+      labels: DIMENSIONS.map((d) => d.name),
+      datasets: [
+        { label: `老師（${r.teacherCount} 人）`, data: r.dimTeacher, borderColor: "#3f6fd8", backgroundColor: "rgba(63,111,216,.15)" },
+        { label: `學生（${r.studentCount} 人）`, data: r.dimStudent, borderColor: "#2f9e66", backgroundColor: "rgba(47,158,102,.15)" },
+      ],
+    },
+    options: { maintainAspectRatio: false, scales: { r: { min: 0, max: 5, ticks: { stepSize: 1 } } }, animation: { duration: 300 } },
+  });
+  if (scroll) $("#detail").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function drawChart(key, canvasId, config) {
+  if (!window.Chart) return;
+  state.charts[key]?.destroy();
+  state.charts[key] = new window.Chart(document.getElementById(canvasId), config);
+}
+
+// ---------------------------------------------------------------
+// 頒獎台
+// ---------------------------------------------------------------
+function podiumPlaces() {
+  const results = getResults().filter((r) => r.rank != null && r.rank <= 3);
+  return [1, 2, 3].map((rank) => results.filter((r) => r.rank === rank));
+}
+
+function renderPodium(revealed) {
+  const places = podiumPlaces();
+  const order = [2, 1, 3]; // 左二、中一、右三
+  $("#podium-stage").innerHTML = `
+    <div class="podium-title">🏆 ${esc(COURSE_TITLE)}　前三名</div>
+    <div class="podium">
+      ${order.map((rank) => {
+        const list = places[rank - 1];
+        return `<div class="place place-${rank} ${revealed ? "" : "hidden-place"}">
+          <div class="winner">
+            <div class="medal">${MEDAL[rank]}</div>
+            <div class="w-name">${list.length ? list.map((r) => esc(r.name)).join("<br>") : "—"}</div>
+            <div class="w-score">${list.length ? fmt(list[0].final, 2) + " 分" : ""}</div>
+          </div>
+          <div class="block"><span>${rank}</span></div>
+        </div>`;
+      }).join("")}
+    </div>`;
+}
+
+function revealPodium() {
+  if (!podiumPlaces()[0].length) { toast("目前還沒有評分資料", "warn"); return; }
+  renderPodium(false);
+  state.podiumShown = true;
+  const stage = $("#podium-stage");
+  [3, 2, 1].forEach((rank, i) => {
+    setTimeout(() => {
+      stage.querySelector(`.place-${rank}`).classList.remove("hidden-place");
+      stage.querySelector(`.place-${rank}`).classList.add("reveal");
+      if (rank === 1) confetti(stage);
+    }, 600 + i * 1600);
+  });
+}
+
+function confetti(container) {
+  const colors = ["#e3b23c", "#3f6fd8", "#2f9e66", "#d64545", "#c98a55", "#9b5de5"];
+  for (let i = 0; i < 120; i++) {
+    const p = document.createElement("i");
+    p.className = "confetti";
+    p.style.left = `${Math.random() * 100}%`;
+    p.style.background = colors[i % colors.length];
+    p.style.animationDelay = `${Math.random() * 0.8}s`;
+    p.style.animationDuration = `${2.5 + Math.random() * 2}s`;
+    p.style.transform = `rotate(${Math.random() * 360}deg)`;
+    container.appendChild(p);
+    setTimeout(() => p.remove(), 5500);
+  }
+}
+
+// ---------------------------------------------------------------
+// 匯出
+// ---------------------------------------------------------------
+function download(filename, rows) {
+  const csv = rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+
+function exportRaw() {
+  const byNum = new Map(STUDENTS.map((s) => [s.num, s]));
+  const rows = [["評分者", "身份", "名單外", "評分者編號", "報告者號碼", "報告者", ...DIMENSIONS.map((d) => d.name), "合計", "百分制", "送出時間"]];
+  for (const r of state.raters) {
+    for (const [k, v] of Object.entries(r.scores || {}).sort((a, b) => a[0].slice(1) - b[0].slice(1))) {
+      const num = Number(k.slice(1));
+      const at = toDate(v.at);
+      rows.push([r.name, roleLabel(r.role), r.custom ? "是" : "", r.num ?? "", num, byNum.get(num)?.name ?? "", ...v.d,
+        v.d.reduce((a, b) => a + b, 0), toPercent(v.d, N_DIMS).toFixed(1), at ? at.toLocaleString("zh-TW") : ""]);
+    }
+  }
+  download(`評分明細_${stamp()}.csv`, rows);
+}
+
+function exportRank() {
+  const rows = [["名次", "號碼", "報告者", "最終分數", "老師平均", "老師人數", "學生平均", "學生人數", ...DIMENSIONS.map((d) => `${d.name}平均`)]];
+  for (const r of getResults()) {
+    rows.push([r.rank ?? "", r.num, r.name, fmt(r.final, 2), fmt(r.teacherAvg, 2), r.teacherCount, fmt(r.studentAvg, 2), r.studentCount, ...r.dimAll.map((v) => fmt(v, 2))]);
+  }
+  download(`排名_${stamp()}.csv`, rows);
+}
+
+// ---------------------------------------------------------------
+let toastTimer;
+function toast(html, type = "ok", ms = 2500) {
+  const el = $("#toast");
+  el.className = `toast show ${type}`;
+  el.innerHTML = html;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), ms);
+}
