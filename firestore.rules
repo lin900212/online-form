@@ -14,9 +14,16 @@ service cloud.firestore {
       return !exists(path) || get(path).data.open != false;
     }
 
-    function validRater() {
+    // 文件 ID 必須是固定格式：s3 / t1 / c_student_姓名，且與身份一致
+    function validId(raterId, role) {
+      return (role == 'student' && raterId.matches('^(s[0-9]+|c_student_.+)$'))
+          || (role == 'teacher' && raterId.matches('^(t[0-9]+|c_teacher_.+)$'));
+    }
+
+    function validRater(raterId) {
       let d = request.resource.data;
-      return d.keys().hasOnly(['role', 'name', 'num', 'custom', 'scores', 'updatedAt'])
+      return validId(raterId, d.role)
+        && d.keys().hasOnly(['role', 'name', 'num', 'custom', 'scores', 'updatedAt'])
         && d.role in ['teacher', 'student']
         && d.name is string && d.name.size() > 0 && d.name.size() <= 30
         && d.scores is map && d.scores.size() <= 200;
@@ -32,7 +39,7 @@ service cloud.firestore {
     match /raters/{raterId} {
       allow get: if true;               // 評分者讀回自己的進度
       allow list: if isAdmin();         // 只有老師能列出全部（排名）
-      allow create, update: if formOpen() && validRater();
+      allow create, update: if formOpen() && validRater(raterId);
       allow delete: if isAdmin();
     }
   }

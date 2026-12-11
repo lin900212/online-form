@@ -1,6 +1,6 @@
 import { COURSE_TITLE, COURSE_SUBTITLE, DIMENSIONS, SCALE_LABELS, STUDENTS, TEACHERS } from "./config.js";
 import { createStore } from "./store.js";
-import { pkey, pad, roleLabel, raterIdOf, isSelf, expectedPresenters, nextUnfilled, esc } from "./logic.js";
+import { pkey, pad, roleLabel, raterIdOf, normName, isSelf, expectedPresenters, nextUnfilled, esc } from "./logic.js";
 
 const $ = (s) => document.querySelector(s);
 const N_DIMS = DIMENSIONS.length;
@@ -113,7 +113,7 @@ function bindIdentity() {
     const name = $("#custom-name").value.trim();
     if (!name) { toast("請輸入姓名", "warn"); return; }
     const list = role === "teacher" ? TEACHERS : STUDENTS;
-    const match = list.find((x) => x.name === name); // 打的名字其實在名單上
+    const match = list.find((x) => normName(x.name) === normName(name)); // 打的名字其實在名單上
     enterAs(match ? { role, num: match.num, name: match.name, custom: false } : { role, num: null, name, custom: true });
   };
   $("#custom-go").addEventListener("click", goCustom);

@@ -5,11 +5,14 @@ export const pad = (n) => String(n).padStart(2, "0");
 
 export const roleLabel = (role) => (role === "teacher" ? "老師" : "學生");
 
-/** 評分者文件 ID：名單內 s3 / t1；自行輸入 c_student_姓名 */
+/** 姓名正規化：去掉所有空白與 / .，全形轉半形、英文轉小寫（「王 小明」=「王小明」） */
+export const normName = (name) =>
+  String(name ?? "").normalize("NFKC").replace(/[\s\/.]+/g, "").toLowerCase().slice(0, 30);
+
+/** 評分者文件 ID（固定、可預測 → 同一人永遠寫到同一份文件）：名單內 s3 / t1；自行輸入 c_student_姓名 */
 export function raterIdOf(rater) {
   if (!rater.custom) return `${rater.role[0]}${rater.num}`;
-  const clean = rater.name.trim().replace(/[\/\s.]+/g, "_").slice(0, 30);
-  return `c_${rater.role}_${clean}`;
+  return `c_${rater.role}_${normName(rater.name)}`;
 }
 
 /** 學生不評自己 */
