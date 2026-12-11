@@ -5,6 +5,22 @@ import { pkey, pad, roleLabel, isSelf, computeResults, completionRows, toPercent
 const $ = (s) => document.querySelector(s);
 const N_DIMS = DIMENSIONS.length;
 const MEDAL = { 1: "🥇", 2: "🥈", 3: "🥉" };
+const desktopMQ = window.matchMedia("(min-width: 900px)");
+const isDesktop = () => desktopMQ.matches;
+
+/** 控制項：電腦放左側欄，手機放「設定」分頁 */
+function placeControls() {
+  $(isDesktop() ? "#slot-desktop" : "#slot-mobile").appendChild($("#controls"));
+}
+
+function setTab(tab) {
+  state.tab = tab;
+  document.body.dataset.tab = tab;
+  document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x.dataset.tab === tab));
+  document.querySelectorAll(".tab-panel").forEach((p) => (p.hidden = p.id !== `tab-${tab}`));
+  $(".admin-main").scrollTop = 0;
+  renderAll();
+}
 
 const state = {
   store: null,
@@ -14,6 +30,7 @@ const state = {
   tab: "progress",
   filter: "all",
   detailNum: null,
+  mobileOpen: null,
   charts: {},
   unsub: null,
   unsubSettings: null,
@@ -27,6 +44,12 @@ async function init() {
   state.store = await createStore();
   if (state.store.mode === "demo") $("#demo-banner").hidden = false;
   bind();
+  placeControls();
+  desktopMQ.addEventListener("change", () => {
+    placeControls();
+    if (isDesktop() && state.tab === "settings") setTab("progress");
+    renderAll();
+  });
 
   state.store.onAuth((user) => {
     state.unsub?.(); state.unsub = null;
@@ -71,12 +94,8 @@ function bind() {
 
   $("#include-custom").onchange = (e) => { state.includeCustom = e.target.checked; renderAll(); };
 
-  document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => {
-    state.tab = t.dataset.tab;
-    document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === t));
-    document.querySelectorAll(".tab-panel").forEach((p) => (p.hidden = p.id !== `tab-${state.tab}`));
-    renderAll();
-  }));
+  document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => setTab(t.dataset.tab)));
+  document.body.dataset.tab = state.tab;
 
   $("#filter").onclick = (e) => {
     const b = e.target.closest("button"); if (!b) return;
@@ -155,6 +174,7 @@ function renderProgress() {
     ["✏️ 名單外（自行輸入）", rows.filter((r) => r.custom).sort(sortFn)],
   ];
   const cols = STUDENTS.length + 3;
+  renderMobileList(groups);
 
   $("#matrix").innerHTML = `
     <thead><tr>
@@ -177,13 +197,35 @@ function renderProgress() {
     </tbody>`;
 }
 
+function missingText(r) {
+  if (r.done >= r.expected) return "✅ 全部完成";
+  if (r.done === 0) return "尚未開始";
+  const miss = STUDENTS.filter((s) => !isSelf(r, s.num) && !r.filled.has(s.num)).map((s) => s.num);
+  return `缺 ${miss.join("、")} 號`;
+}
+
+function renderMobileList(groups) {
+  $("#mlist").innerHTML = groups.map(([title, list]) => !list.length ? "" : `
+    <div class="m-group">${title}（${list.length}）</div>
+    ${list.map((r) => {
+      const full = r.done >= r.expected;
+      const pct = r.expected ? (r.done / r.expected) * 100 : 0;
+      const at = toDate(r.doc?.updatedAt);
+      return `<div class="m-row ${full ? "full" : r.done ? "partial" : "none"}">
+        <div class="m-row-top">
+          <span class="m-name">${r.custom ? "" : `<span class="muted">${pad(r.num)}</span> `}${esc(r.name)}${r.custom ? ` <span class="tag">${roleLabel(r.role)}</span>` : ""}</span>
+          <span class="m-cnt">${r.done}/${r.expected}</span>
+        </div>
+        <div class="progress"><div class="progress-bar ${full ? "" : "warn"}" style="width:${pct}%"></div></div>
+        <div class="m-miss"><span>${missingText(r)}</span><span class="muted">${at ? at.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" }) : ""}</span></div>
+      </div>`;
+    }).join("")}`).join("") || `<p class="muted center">沒有符合的評分者 🎉</p>`;
+}
+
 function copyMissing() {
   const rows = completionRows(state.raters, STUDENTS, TEACHERS).filter((r) => !r.custom && r.done < r.expected);
   if (!rows.length) { toast("所有人都已完成 🎉", "ok"); return; }
-  const text = rows.map((r) => {
-    const miss = STUDENTS.filter((s) => !isSelf(r, s.num) && !r.filled.has(s.num)).map((s) => s.num);
-    return `${roleLabel(r.role)} ${pad(r.num)} ${r.name}：${r.done === 0 ? "尚未開始" : `缺 ${miss.join("、")} 號`}`;
-  }).join("\n");
+  const text = rows.map((r) => `${roleLabel(r.role)} ${pad(r.num)} ${r.name}：${missingText(r)}`).join("\n");
   navigator.clipboard.writeText(text).then(() => toast(`已複製 ${rows.length} 位未完成名單`, "ok"), () => alert(text));
 }
 
@@ -196,12 +238,17 @@ function getResults() {
 
 function renderRanking() {
   const results = getResults();
-  $("#rank-note").innerHTML = `最終分數 = 老師平均 × ${WEIGHTS.teacher * 100}% + 學生平均 × ${WEIGHTS.student * 100}%（各組平均換算為 100 分；學生自評不計）。只有一組有評分時，以該組分數計算。` +
-    (state.open ? ` <b class="warn-text">表單仍開放中，排名為即時參考。</b>` : ` <b class="ok-text">表單已關閉，此為正式排名。</b>`);
+  $("#rank-note").innerHTML = `最終分數 = 老師平均 × ${WEIGHTS.teacher * 100}% + 學生平均 × ${WEIGHTS.student * 100}%（換算 100 分；學生自評不計；只有一組有評分時以該組計算）。` +
+    (state.open ? ` <b class="warn-text">表單開放中，排名為即時參考。</b>` : ` <b class="ok-text">表單已關閉，此為正式排名。</b>`);
 
+  if (isDesktop()) renderRankDesktop(results);
+  else renderRankMobile(results);
+}
+
+function renderRankDesktop(results) {
   const ranked = results.filter((r) => r.final != null);
   const color = (r) => r.rank === 1 ? "#e3b23c" : r.rank === 2 ? "#a7b1bd" : r.rank === 3 ? "#c98a55" : "#9db4ea";
-  $(".chart-box").style.height = `${Math.max(160, ranked.length * 30 + 40)}px`;
+  $(".chart-box").style.height = `${Math.max(160, ranked.length * 28 + 40)}px`;
   drawChart("rank", "rank-chart", {
     type: "bar",
     data: {
@@ -217,7 +264,7 @@ function renderRanking() {
   });
 
   $("#rank-table").innerHTML = `
-    <thead><tr><th>名次</th><th>號</th><th>報告者</th><th>最終分數</th><th>老師平均（人數）</th><th>學生平均（人數）</th>
+    <thead><tr><th>名次</th><th>號</th><th>報告者</th><th>最終分數</th><th>老師（人數）</th><th>學生（人數）</th>
       ${DIMENSIONS.map((d) => `<th>${esc(d.name)}</th>`).join("")}</tr></thead>
     <tbody>${results.map((r) => `
       <tr data-num="${r.num}" class="${r.num === state.detailNum ? "selected" : ""}">
@@ -230,13 +277,13 @@ function renderRanking() {
       </tr>`).join("")}</tbody>`;
   $("#rank-table").querySelectorAll("tbody tr").forEach((tr) => (tr.onclick = () => showDetail(Number(tr.dataset.num))));
 
-  if (state.detailNum != null) showDetail(state.detailNum, false);
+  const target = state.detailNum ?? ranked[0]?.num;
+  if (target != null) showDetail(target);
 }
 
-function showDetail(num, scroll = true) {
+function showDetail(num) {
   state.detailNum = num;
   const r = getResults().find((x) => x.num === num);
-  $("#detail").hidden = false;
   $("#detail-title").textContent = `${pad(r.num)} ${r.name}｜各向度平均（1–5 分）`;
   $("#rank-table").querySelectorAll("tbody tr").forEach((tr) => tr.classList.toggle("selected", Number(tr.dataset.num) === num));
   drawChart("radar", "radar-chart", {
@@ -250,7 +297,30 @@ function showDetail(num, scroll = true) {
     },
     options: { maintainAspectRatio: false, scales: { r: { min: 0, max: 5, ticks: { stepSize: 1 } } }, animation: { duration: 300 } },
   });
-  if (scroll) $("#detail").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function renderRankMobile(results) {
+  const bar = (v, cls) => `<div class="d-bar"><div class="${cls}" style="width:${v == null ? 0 : (v / 5) * 100}%"></div><span>${fmt(v, 1)}</span></div>`;
+  $("#rank-cards").innerHTML = results.map((r) => {
+    const open = r.num === state.mobileOpen;
+    return `<div class="r-card ${r.rank && r.rank <= 3 ? `top top${r.rank}` : ""} ${open ? "open" : ""}" data-num="${r.num}">
+      <div class="r-head">
+        <div class="r-rank">${r.rank ? (MEDAL[r.rank] ?? r.rank) : "—"}</div>
+        <div class="r-main"><b>${esc(r.name)}</b>
+          <small>${pad(r.num)} 號・老師 ${fmt(r.teacherAvg)}・學生 ${fmt(r.studentAvg)}</small></div>
+        <div class="r-score">${fmt(r.final, 1)}</div>
+      </div>
+      ${open ? `<div class="r-detail">
+        <div class="d-legend"><span><i class="t"></i>老師 ${r.teacherCount} 人</span><span><i class="s"></i>學生 ${r.studentCount} 人</span></div>
+        ${DIMENSIONS.map((d, i) => `<div class="d-row"><span class="d-name">${esc(d.name)}</span><div>${bar(r.dimTeacher[i], "t")}${bar(r.dimStudent[i], "s")}</div></div>`).join("")}
+      </div>` : ""}
+    </div>`;
+  }).join("");
+  $("#rank-cards").querySelectorAll(".r-card").forEach((c) => (c.onclick = () => {
+    const n = Number(c.dataset.num);
+    state.mobileOpen = state.mobileOpen === n ? null : n;
+    renderRankMobile(getResults());
+  }));
 }
 
 function drawChart(key, canvasId, config) {
@@ -277,7 +347,7 @@ function renderPodium(revealed) {
         const list = places[rank - 1];
         return `<div class="place place-${rank} ${revealed ? "" : "hidden-place"}">
           <div class="winner">
-            <div class="medal">${MEDAL[rank]}</div>
+            <div class="medal">${list.length ? MEDAL[rank] : ""}</div>
             <div class="w-name">${list.length ? list.map((r) => esc(r.name)).join("<br>") : "—"}</div>
             <div class="w-score">${list.length ? fmt(list[0].final, 2) + " 分" : ""}</div>
           </div>

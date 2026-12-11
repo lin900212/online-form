@@ -1,34 +1,165 @@
-.small { font-size: .85rem; }
 .narrow { max-width: 460px; margin-left: auto; margin-right: auto; }
 .warn-text { color: var(--warn); }
 .ok-text { color: var(--ok); }
+.wide { max-width: none; }
 
-/* 控制列 */
-.controls { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center; }
+/* =============================================================
+   版面：整頁固定，內容區自己捲動
+   ============================================================= */
+body.admin { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+.admin-body { flex: 1; min-height: 0; display: flex; }
+.admin .screen { flex: 1; min-width: 0; min-height: 0; }
+.screen-center { display: flex; align-items: center; justify-content: center; padding: 16px; }
+
+.dash { display: flex; flex-direction: column; }
+.admin-side { display: none; }
+.admin-main { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 12px 16px; display: flex; flex-direction: column; gap: 12px; -webkit-overflow-scrolling: touch; }
+.tab-panel { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; }
+#controls { display: flex; flex-direction: column; gap: 14px; }
+
+.desktop-only { display: none !important; }
+
+/* 手機：底部分頁 */
+.bottom-tabs { flex-shrink: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.bottom-tabs .tab { border: 0; background: none; padding: 8px 0 6px; display: flex; flex-direction: column; align-items: center; font-size: .75rem; color: var(--muted); gap: 2px; }
+.bottom-tabs .tab span { font-size: 1.3rem; filter: grayscale(1); opacity: .6; }
+.bottom-tabs .tab.active { color: var(--primary); font-weight: 700; }
+.bottom-tabs .tab.active span { filter: none; opacity: 1; }
+
+/* 手機：統計只在「進度」分頁顯示 */
+body:not([data-tab="progress"]) .admin-main > .stats { display: none; }
+
+/* =============================================================
+   共用元件
+   ============================================================= */
 .switch-wrap { display: flex; gap: 12px; align-items: center; }
 .switch { width: 56px; height: 32px; border-radius: 999px; border: 0; background: #ccc; position: relative; padding: 0; transition: background .2s; flex-shrink: 0; }
 .switch span { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: left .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
 .switch.on { background: var(--ok); }
 .switch.on span { left: 27px; }
-.check { display: flex; gap: 6px; align-items: center; cursor: pointer; }
-.ctrl-btns { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+.check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.check input { width: 18px; height: 18px; }
+.ctrl-btns { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.danger summary { cursor: pointer; font-weight: 700; color: var(--err); }
 
-/* 統計 */
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 4px; }
-.stat { margin-bottom: 12px; padding: 16px 20px; }
-.stat-big { font-size: 1.9rem; font-weight: 800; }
+.stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; flex-shrink: 0; }
+.stat { margin: 0; padding: 10px 12px; }
+.stat-big { font-size: 1.4rem; font-weight: 800; line-height: 1.3; }
+.stat .small { font-size: .75rem; }
 
-/* 分頁 */
-.tabs { display: flex; gap: 6px; margin: 4px 0 12px; overflow-x: auto; }
-.tab { border: 0; background: transparent; padding: 10px 16px; border-radius: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
-.tab.active { background: var(--card); color: var(--text); box-shadow: var(--shadow); }
-.panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .seg { display: inline-flex; background: #f1efeb; border-radius: 10px; padding: 3px; }
 .seg button { border: 0; background: transparent; padding: 6px 12px; border-radius: 8px; font-size: .9rem; }
 .seg button.active { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.1); font-weight: 700; }
+.tag { font-size: .72rem; background: var(--primary-soft); color: var(--primary); padding: 1px 6px; border-radius: 6px; }
 
-/* 矩陣 */
-.matrix-wrap { max-height: 70vh; overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
+/* ---------- 手機：填寫清單 ---------- */
+.mlist { display: flex; flex-direction: column; gap: 8px; }
+.m-group { font-weight: 700; margin-top: 6px; color: var(--muted); font-size: .9rem; }
+.m-row { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; border-left-width: 4px; }
+.m-row.none { border-left-color: var(--err); }
+.m-row.partial { border-left-color: var(--warn); }
+.m-row.full { border-left-color: var(--ok); }
+.m-row-top { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.m-name { font-weight: 700; }
+.m-row.none .m-name { color: var(--err); }
+.m-cnt { font-weight: 700; font-variant-numeric: tabular-nums; }
+.m-miss { display: flex; justify-content: space-between; gap: 8px; font-size: .82rem; margin-top: 6px; }
+.m-row.partial .m-miss > span:first-child { color: #9a5f0e; }
+.progress-bar.warn { background: var(--warn); }
+
+/* ---------- 手機：排名卡片 ---------- */
+.rank-note { margin-top: 0; }
+.rank-cards { display: flex; flex-direction: column; gap: 8px; }
+.r-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; }
+.r-card.top1 { background: linear-gradient(90deg, #fff6dc, #fff); border-color: #f0d68a; }
+.r-card.top2 { background: linear-gradient(90deg, #f1f3f6, #fff); }
+.r-card.top3 { background: linear-gradient(90deg, #f8ebe0, #fff); }
+.r-head { display: flex; align-items: center; gap: 10px; }
+.r-rank { width: 32px; text-align: center; font-size: 1.4rem; font-weight: 800; color: var(--muted); flex-shrink: 0; }
+.r-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.r-main small { color: var(--muted); font-size: .75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-score { font-size: 1.35rem; font-weight: 800; color: var(--primary); font-variant-numeric: tabular-nums; }
+.r-detail { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); display: flex; flex-direction: column; gap: 6px; }
+.d-legend { display: flex; gap: 14px; font-size: .75rem; color: var(--muted); }
+.d-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; }
+.d-legend .t, .d-bar .t { background: var(--primary); }
+.d-legend .s, .d-bar .s { background: var(--ok); }
+.d-row { display: grid; grid-template-columns: 84px 1fr; gap: 8px; align-items: center; font-size: .82rem; }
+.d-bar { position: relative; height: 12px; background: #f1efeb; border-radius: 6px; margin: 2px 32px 2px 0; }
+.d-bar div { height: 100%; border-radius: 6px; }
+.d-bar span { position: absolute; right: -32px; top: -4px; font-size: .75rem; width: 28px; text-align: right; }
+
+/* ---------- 頒獎台 ---------- */
+.podium-stage { position: relative; overflow: hidden; min-height: 380px; border-radius: var(--radius); background: radial-gradient(ellipse at top, #2d3b6b, #141a33); color: #fff; padding: 20px 12px 0; display: flex; flex-direction: column; }
+.podium-stage:fullscreen { border-radius: 0; padding-top: 6vh; }
+.podium-title { text-align: center; font-size: clamp(1.05rem, 3vw, 2.2rem); font-weight: 800; letter-spacing: .05em; }
+.podium { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: clamp(6px, 2vw, 24px); margin-top: 20px; }
+.place { width: min(32%, 260px); display: flex; flex-direction: column; align-items: center; }
+.winner { text-align: center; margin-bottom: 10px; transition: opacity .6s, transform .6s; }
+.medal { font-size: clamp(2.2rem, 6vw, 4.5rem); line-height: 1; }
+.w-name { font-size: clamp(1rem, 3vw, 2.4rem); font-weight: 800; margin-top: 6px; word-break: keep-all; }
+.w-score { opacity: .8; font-size: clamp(.8rem, 1.8vw, 1.3rem); }
+.block { width: 100%; border-radius: 12px 12px 0 0; display: grid; place-items: start center; padding-top: 10px; font-size: clamp(1.8rem, 5vw, 4rem); font-weight: 900; color: rgba(255,255,255,.85); transition: height .8s cubic-bezier(.2,.9,.3,1.2); }
+.place-1 .block { height: 180px; background: linear-gradient(#f2c94c, #c9971c); }
+.place-2 .block { height: 130px; background: linear-gradient(#cfd6de, #8e99a6); }
+.place-3 .block { height: 95px; background: linear-gradient(#dda06d, #a5683a); }
+.hidden-place .winner { opacity: 0; transform: translateY(20px) scale(.9); }
+.hidden-place .block { height: 24px !important; }
+.reveal .winner { animation: rise .8s ease; }
+@keyframes rise { 0% { opacity: 0; transform: translateY(30px) scale(.8); } 60% { transform: translateY(-8px) scale(1.08); } 100% { opacity: 1; transform: none; } }
+.confetti { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; animation: fall linear forwards; pointer-events: none; }
+@keyframes fall { to { top: 105%; transform: rotate(720deg) translateX(40px); } }
+.podium-stage:fullscreen .place-1 .block { height: 34vh; }
+.podium-stage:fullscreen .place-2 .block { height: 24vh; }
+.podium-stage:fullscreen .place-3 .block { height: 17vh; }
+
+/* =============================================================
+   電腦：左側欄 + 一頁式儀表板
+   ============================================================= */
+@media (min-width: 900px) {
+  .desktop-only { display: revert !important; }
+  .mobile-only, .bottom-tabs, #tab-settings { display: none !important; }
+
+  .dash { display: grid; grid-template-columns: 250px minmax(0, 1fr); }
+  .admin-side { display: flex; flex-direction: column; gap: 20px; background: var(--card); border-right: 1px solid var(--line); padding: 16px; overflow-y: auto; }
+  .side-nav { display: flex; flex-direction: column; gap: 4px; }
+  .side-nav .tab { border: 0; background: none; text-align: left; padding: 10px 12px; border-radius: 10px; font-weight: 700; color: var(--muted); }
+  .side-nav .tab:hover { background: var(--hover); }
+  .side-nav .tab.active { background: var(--primary-soft); color: var(--primary); }
+  .controls-slot { border-top: 1px solid var(--line); padding-top: 16px; }
+
+  .admin-main { overflow: hidden; padding: 16px 20px; gap: 14px; }
+  body:not([data-tab="progress"]) .admin-main > .stats { display: grid; }
+  .stats { grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .stat { padding: 12px 16px; }
+  .stat-big { font-size: 1.7rem; }
+  .stat .small { font-size: .8rem; }
+
+  .tab-panel { flex: 1; min-height: 0; padding: 16px 20px; display: flex; flex-direction: column; overflow: hidden; }
+  .tab-panel[hidden] { display: none !important; }
+  .panel-head { flex-shrink: 0; }
+
+  /* 矩陣 */
+  .matrix-wrap { display: block; flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
+  #tab-progress .legend { display: flex !important; margin-top: 10px; flex-shrink: 0; }
+
+  /* 排名：左表右圖 */
+  .rank-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; }
+  .rank-left { min-height: 0; overflow-y: auto; padding-right: 4px; }
+  .chart-box { display: block; position: relative; width: 100%; margin-bottom: 16px; }
+  .detail { display: flex !important; flex-direction: column; border-left: 1px solid var(--line); padding-left: 20px; min-height: 0; }
+  .detail h3 { font-size: 1rem; }
+  .radar-box { position: relative; flex: 1; min-height: 260px; max-height: 420px; }
+  #rank-table tbody tr.selected { background: var(--primary-soft); }
+
+  .podium-stage { flex: 1; min-height: 0; }
+  .place-1 .block { height: clamp(110px, 24vh, 260px); }
+  .place-2 .block { height: clamp(80px, 17vh, 190px); }
+  .place-3 .block { height: clamp(60px, 12vh, 140px); }
+}
+
+/* 矩陣表格 */
 .matrix { border-collapse: separate; border-spacing: 0; font-size: .85rem; }
 .matrix th, .matrix td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: center; background: #fff; }
 .matrix thead th { position: sticky; top: 0; z-index: 2; background: #faf9f7; font-weight: 700; vertical-align: bottom; }
@@ -42,7 +173,6 @@
 .c.ok { background: var(--ok-soft); color: var(--ok); }
 .c.miss { background: #fff6f6; }
 .c.self { color: #c8c3ba; background: #f7f6f3; }
-.tag { font-size: .72rem; background: var(--primary-soft); color: var(--primary); padding: 1px 6px; border-radius: 6px; }
 .mini-bar { display: inline-block; width: 46px; height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; vertical-align: middle; margin-right: 6px; }
 .mini-bar div { height: 100%; background: var(--warn); }
 .mini-bar div.full { background: var(--ok); }
@@ -50,37 +180,3 @@
 .cell-demo.ok { background: var(--ok-soft); color: var(--ok); }
 .cell-demo.miss { background: #fff6f6; }
 .cell-demo.self { background: #f7f6f3; color: #c8c3ba; }
-#tab-progress .legend { margin-top: 10px; }
-
-/* 排名 */
-.chart-box { position: relative; width: 100%; margin-bottom: 16px; }
-#rank-table tbody tr.selected { background: var(--primary-soft); }
-.detail { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
-.radar-box { position: relative; height: 340px; max-width: 520px; margin: 0 auto; }
-
-/* 頒獎台 */
-.podium-stage { position: relative; overflow: hidden; min-height: 460px; border-radius: var(--radius); background: radial-gradient(ellipse at top, #2d3b6b, #141a33); color: #fff; padding: 28px 16px 0; display: flex; flex-direction: column; }
-.podium-stage:fullscreen { border-radius: 0; padding-top: 6vh; }
-.podium-title { text-align: center; font-size: clamp(1.2rem, 3vw, 2.2rem); font-weight: 800; letter-spacing: .05em; }
-.podium { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: clamp(8px, 2vw, 24px); margin-top: 24px; }
-.place { width: min(30%, 260px); display: flex; flex-direction: column; align-items: center; }
-.winner { text-align: center; margin-bottom: 12px; transition: opacity .6s, transform .6s; }
-.medal { font-size: clamp(2.5rem, 6vw, 4.5rem); line-height: 1; }
-.w-name { font-size: clamp(1.1rem, 3vw, 2.4rem); font-weight: 800; margin-top: 6px; }
-.w-score { opacity: .8; font-size: clamp(.9rem, 1.8vw, 1.3rem); }
-.block { width: 100%; border-radius: 12px 12px 0 0; display: grid; place-items: start center; padding-top: 12px; font-size: clamp(2rem, 5vw, 4rem); font-weight: 900; color: rgba(255,255,255,.85); transition: height .8s cubic-bezier(.2,.9,.3,1.2); }
-.place-1 .block { height: 240px; background: linear-gradient(#f2c94c, #c9971c); }
-.place-2 .block { height: 170px; background: linear-gradient(#cfd6de, #8e99a6); }
-.place-3 .block { height: 120px; background: linear-gradient(#dda06d, #a5683a); }
-.hidden-place .winner { opacity: 0; transform: translateY(20px) scale(.9); }
-.hidden-place .block { height: 24px !important; }
-.reveal .winner { animation: rise .8s ease; }
-@keyframes rise { 0% { opacity: 0; transform: translateY(30px) scale(.8); } 60% { transform: translateY(-8px) scale(1.08); } 100% { opacity: 1; transform: none; } }
-.confetti { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; animation: fall linear forwards; pointer-events: none; }
-@keyframes fall { to { top: 105%; transform: rotate(720deg) translateX(40px); } }
-.podium-stage:fullscreen .place-1 .block { height: 34vh; }
-.podium-stage:fullscreen .place-2 .block { height: 24vh; }
-.podium-stage:fullscreen .place-3 .block { height: 17vh; }
-
-/* 危險區 */
-.danger summary { cursor: pointer; font-weight: 700; color: var(--err); }

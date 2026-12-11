@@ -93,7 +93,6 @@ function bindIdentity() {
         `<option value="__custom">✏️ 名單上沒有我（自行輸入）</option>`;
       $("#custom-wrap").hidden = true;
       $("#name-step").hidden = false;
-      $("#name-step").scrollIntoView({ behavior: "smooth", block: "start" });
     });
   }
 
@@ -172,27 +171,54 @@ function setCurrent(num) {
   state.sel = saved ? [...saved.d] : Array(N_DIMS).fill(null);
 }
 
-function goTo(num, { scroll = true } = {}) {
+function goTo(num) {
   setCurrent(num);
   state.view = "score";
+  closeSheet();
   route();
-  if (scroll) $("#presenter-select").scrollIntoView({ behavior: "smooth", block: "start" });
+  $("#dims").scrollTop = 0;
 }
 
+const isDesktop = () => window.matchMedia("(min-width: 900px)").matches;
+
+/** 依報告順序（略過本人）找上一位 / 下一位 */
+function neighbor(step) {
+  const list = expectedPresenters(state.rater, STUDENTS);
+  const i = list.findIndex((s) => s.num === state.current);
+  return list[i + step]?.num ?? null;
+}
+
+function openSheet() {
+  renderSheet();
+  $("#sheet").hidden = false;
+  const cur = $("#sheet-list .current");
+  if (cur) scrollWithin($("#sheet-list"), cur, "y");
+}
+function closeSheet() { $("#sheet").hidden = true; }
+
 function bindScore() {
-  $("#presenter-select").addEventListener("change", (e) => goTo(Number(e.target.value), { scroll: false }));
   $("#btn-submit").addEventListener("click", submit);
-  $("#btn-summary").addEventListener("click", () => { state.view = "done"; route(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+  document.querySelectorAll(".btn-summary").forEach((b) =>
+    b.addEventListener("click", () => { state.view = "done"; route(); }));
   $("#btn-back").addEventListener("click", () => {
     const first = nextUnfilled(STUDENTS, STUDENTS[STUDENTS.length - 1].num, isFilled, state.rater);
     goTo(first ?? state.current ?? expectedPresenters(state.rater, STUDENTS)[0].num);
   });
+  $("#btn-prev").addEventListener("click", () => { const n = neighbor(-1); if (n != null) goTo(n); });
+  $("#btn-next").addEventListener("click", () => { const n = neighbor(1); if (n != null) goTo(n); });
+  $("#presenter-card").addEventListener("click", () => { if (!isDesktop()) openSheet(); });
+  $("#btn-sheet").addEventListener("click", openSheet);
+  $("#sheet").addEventListener("click", (e) => { if (e.target.closest("[data-close]")) closeSheet(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
 
-  $("#chips").addEventListener("click", (e) => {
-    const btn = e.target.closest(".chip");
+  const pick = (e) => {
+    const btn = e.target.closest("[data-num]");
     if (!btn || btn.disabled) return;
     goTo(Number(btn.dataset.num));
-  });
+  };
+  $("#chip-strip").addEventListener("click", pick);
+  $("#plist").addEventListener("click", pick);
+  $("#sheet-list").addEventListener("click", pick);
 
   $("#dims").addEventListener("click", (e) => {
     const btn = e.target.closest(".score-btn");
@@ -203,41 +229,81 @@ function bindScore() {
   });
 }
 
+function statusOf(num) {
+  if (isSelf(state.rater, num)) return "self";
+  return isFilled(num) ? "done" : "todo";
+}
+
+function itemClass(base, num) {
+  return [base, statusOf(num),
+    num === state.current ? "current" : "",
+    state.pending.has(num) ? "pending" : "",
+    state.flash === num ? "flash" : ""].join(" ");
+}
+
+function itemTitle(s) {
+  const st = statusOf(s.num);
+  return `${pad(s.num)} ${s.name}${st === "self" ? "（本人）" : st === "done" ? "（已評分）" : "（未評分）"}`;
+}
+
+/** 清單型（電腦側欄、手機抽屜共用） */
+function plistHTML() {
+  return STUDENTS.map((s) => {
+    const st = statusOf(s.num);
+    const label = st === "self" ? "本人" : state.pending.has(s.num) ? "同步中" : st === "done" ? "已評" : "未評";
+    return `<button class="${itemClass("pitem", s.num)}" data-num="${s.num}" ${st === "self" ? "disabled" : ""} aria-label="${esc(itemTitle(s))}">
+      <i class="pdot">${st === "done" ? "✓" : s.num}</i>
+      <span class="pname"><span class="muted">${pad(s.num)}</span> ${esc(s.name)}</span>
+      <span class="pstat">${label}</span>
+    </button>`;
+  }).join("");
+}
+
+function renderSheet() {
+  $("#sheet-list").innerHTML = plistHTML();
+}
+
+/** 在容器內捲動，讓目標置中（不捲動整頁） */
+function scrollWithin(container, el, axis) {
+  if (axis === "x") container.scrollLeft = el.offsetLeft - container.clientWidth / 2 + el.offsetWidth / 2;
+  else container.scrollTop = el.offsetTop - container.clientHeight / 2 + el.offsetHeight / 2;
+}
+
 function renderScore() {
   const expected = expectedPresenters(state.rater, STUDENTS);
   const done = expected.filter((s) => isFilled(s.num)).length;
-  $("#progress-text").textContent = `${done} / ${expected.length}`;
-  $("#progress-bar").style.width = `${(done / expected.length) * 100}%`;
-  $("#legend-self").hidden = state.rater.role !== "student" || state.rater.custom;
+  document.querySelectorAll(".progress-text").forEach((el) => (el.textContent = `${done} / ${expected.length}`));
+  document.querySelectorAll(".progress-bar").forEach((el) => (el.style.width = `${(done / expected.length) * 100}%`));
+  const showSelf = state.rater.role === "student" && !state.rater.custom;
+  document.querySelectorAll(".legend-self").forEach((el) => (el.hidden = !showSelf));
 
-  $("#chips").innerHTML = STUDENTS.map((s) => {
-    const self = isSelf(state.rater, s.num);
-    const cls = [
-      "chip",
-      self ? "self" : isFilled(s.num) ? "done" : "todo",
-      s.num === state.current ? "current" : "",
-      state.pending.has(s.num) ? "pending" : "",
-      state.flash === s.num ? "flash" : "",
-    ].join(" ");
-    const title = `${pad(s.num)} ${s.name}${self ? "（本人）" : isFilled(s.num) ? "（已評分）" : "（未評分）"}`;
-    return `<button class="${cls}" data-num="${s.num}" ${self ? "disabled" : ""} title="${esc(title)}" aria-label="${esc(title)}">${s.num}</button>`;
+  // 手機燈號列
+  $("#chip-strip").innerHTML = STUDENTS.map((s) => {
+    const self = statusOf(s.num) === "self";
+    return `<button class="${itemClass("chip", s.num)}" data-num="${s.num}" ${self ? "disabled" : ""} aria-label="${esc(itemTitle(s))}">${s.num}</button>`;
   }).join("");
+  // 電腦側欄
+  $("#plist").innerHTML = plistHTML();
+  if (!$("#sheet").hidden) renderSheet();
   state.flash = null;
 
-  $("#presenter-select").innerHTML = STUDENTS.map((s) => {
-    const self = isSelf(state.rater, s.num);
-    const mark = self ? "🚫" : isFilled(s.num) ? "✅" : "⚪";
-    return `<option value="${s.num}" ${self ? "disabled" : ""} ${s.num === state.current ? "selected" : ""}>${mark} ${pad(s.num)}　${esc(s.name)}${self ? "（本人）" : ""}</option>`;
-  }).join("");
+  requestAnimationFrame(() => {
+    const chip = $("#chip-strip .current");
+    if (chip) scrollWithin($("#chip-strip"), chip, "x");
+    const item = $("#plist .current");
+    if (item) scrollWithin($("#plist"), item, "y");
+  });
 
   const p = studentByNum.get(state.current);
   const filled = isFilled(state.current);
   $("#presenter-card").innerHTML = `
-    <div class="pc-num">第 ${pad(p.num)} 號報告者</div>
-    <div class="pc-name">${esc(p.name)}</div>
+    <span class="pc-num">第 ${pad(p.num)} 號報告者</span>
+    <span class="pc-name"><span class="pc-n">${pad(p.num)}</span>${esc(p.name)}<span class="pc-caret">▾</span></span>
     ${filled
-      ? `<div class="badge badge-done">✅ 你已評過此人，修改後會覆蓋原分數</div>`
-      : `<div class="badge badge-todo">尚未評分</div>`}`;
+      ? `<span class="badge badge-done">✅ 已評過，修改會覆蓋原分數</span>`
+      : `<span class="badge badge-todo">尚未評分</span>`}`;
+  $("#btn-prev").disabled = neighbor(-1) == null;
+  $("#btn-next").disabled = neighbor(1) == null;
 
   renderDims();
   renderSubmit();
@@ -245,11 +311,11 @@ function renderScore() {
 
 function renderDims() {
   $("#dims").innerHTML = DIMENSIONS.map((d, i) => `
-    <div class="dim">
+    <div class="dim ${state.sel[i] != null ? "dim-done" : ""}">
       <div class="dim-head"><b>${i + 1}. ${esc(d.name)}</b><span class="muted">${esc(d.desc)}</span></div>
       <div class="score-row">
         ${[1, 2, 3, 4, 5].map((v) => `
-          <button class="score-btn ${state.sel[i] === v ? "active" : ""}" data-dim="${i}" data-val="${v}" aria-pressed="${state.sel[i] === v}">
+          <button class="score-btn ${state.sel[i] === v ? "active" : ""}" data-dim="${i}" data-val="${v}" aria-pressed="${state.sel[i] === v}" aria-label="${esc(d.name)} ${v} 分 ${SCALE_LABELS[v - 1]}">
             <b>${v}</b><small>${SCALE_LABELS[v - 1]}</small>
           </button>`).join("")}
       </div>
@@ -311,7 +377,6 @@ function submit() {
   if (next == null) {
     state.view = "done";
     route();
-    window.scrollTo({ top: 0, behavior: "smooth" });
   } else {
     goTo(next);
   }

@@ -2,29 +2,29 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="robots" content="noindex" />
   <title>評分後台</title>
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/admin.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
-<body>
+<body class="admin">
   <header class="topbar">
     <div class="topbar-inner wide">
-      <div>
+      <div class="brand">
         <h1 id="title">評分後台</h1>
         <p class="muted">管理者專用</p>
       </div>
       <div id="account" class="who" hidden></div>
     </div>
   </header>
-  <div id="demo-banner" class="banner" hidden>示範模式：讀取的是這個瀏覽器裡的測試資料（可另開分頁到評分頁送出，這裡會即時更新）。</div>
+  <div id="demo-banner" class="banner" hidden>示範模式：資料只存在這個瀏覽器</div>
 
-  <main class="container wide">
-    <section id="screen-loading" class="screen"><div class="card center"><div class="spinner"></div><p>載入中…</p></div></section>
+  <div class="admin-body">
+    <section id="screen-loading" class="screen screen-center"><div class="card center"><div class="spinner"></div><p>載入中…</p></div></section>
 
-    <section id="screen-login" class="screen" hidden>
+    <section id="screen-login" class="screen screen-center" hidden>
       <div class="card center narrow">
         <div class="big-emoji">🔐</div>
         <h2>請使用老師的 Google 帳號登入</h2>
@@ -32,7 +32,7 @@
       </div>
     </section>
 
-    <section id="screen-denied" class="screen" hidden>
+    <section id="screen-denied" class="screen screen-center" hidden>
       <div class="card center narrow">
         <div class="big-emoji">⛔</div>
         <h2>此帳號沒有管理權限</h2>
@@ -41,67 +41,95 @@
       </div>
     </section>
 
-    <section id="screen-dash" class="screen" hidden>
-      <!-- 控制列 -->
-      <div class="card controls">
-        <div class="switch-wrap">
-          <button id="btn-open" class="switch" role="switch" aria-checked="true"><span></span></button>
-          <div><b id="open-text">表單開放中</b><div class="muted small" id="open-sub">評分者可以送出評分</div></div>
-        </div>
-        <label class="check"><input type="checkbox" id="include-custom" checked /> 計入「自行輸入名字」的評分者</label>
-        <div class="ctrl-btns">
-          <button id="btn-export-raw" class="btn btn-ghost btn-sm">⬇️ 評分明細 CSV</button>
-          <button id="btn-export-rank" class="btn btn-ghost btn-sm">⬇️ 排名 CSV</button>
-        </div>
-      </div>
+    <section id="screen-dash" class="screen dash" hidden>
+      <!-- 電腦：左側導覽 + 控制 -->
+      <aside class="admin-side">
+        <nav class="side-nav">
+          <button class="tab active" data-tab="progress">📋 填寫狀況</button>
+          <button class="tab" data-tab="ranking">🏆 排名</button>
+          <button class="tab" data-tab="podium">🥇 頒獎台</button>
+        </nav>
+        <div id="slot-desktop" class="controls-slot"></div>
+      </aside>
 
-      <!-- 統計 -->
-      <div id="stats" class="stats"></div>
+      <main class="admin-main">
+        <div id="stats" class="stats"></div>
 
-      <!-- 分頁 -->
-      <nav class="tabs">
-        <button class="tab active" data-tab="progress">📋 填寫狀況</button>
-        <button class="tab" data-tab="ranking">🏆 排名</button>
-        <button class="tab" data-tab="podium">🥇 頒獎台</button>
-      </nav>
-
-      <div id="tab-progress" class="tab-panel card">
-        <div class="panel-head">
-          <div class="seg" id="filter">
-            <button class="active" data-f="all">全部</button>
-            <button data-f="incomplete">只看未完成</button>
+        <section id="tab-progress" class="tab-panel">
+          <div class="panel-head">
+            <div class="seg" id="filter">
+              <button class="active" data-f="all">全部</button>
+              <button data-f="incomplete">只看未完成</button>
+            </div>
+            <button id="btn-copy-missing" class="btn btn-ghost btn-sm">📋 複製未完成名單</button>
           </div>
-          <button id="btn-copy-missing" class="btn btn-ghost btn-sm">📋 複製未完成名單</button>
-        </div>
-        <div class="table-wrap matrix-wrap"><table id="matrix" class="matrix"></table></div>
-        <div class="legend"><span><i class="cell-demo ok">✓</i>已評</span><span><i class="cell-demo miss"></i>未評</span><span><i class="cell-demo self">—</i>本人</span></div>
-      </div>
+          <!-- 電腦：矩陣 -->
+          <div class="matrix-wrap desktop-only"><table id="matrix" class="matrix"></table></div>
+          <div class="legend desktop-only"><span><i class="cell-demo ok">✓</i>已評</span><span><i class="cell-demo miss"></i>未評</span><span><i class="cell-demo self">—</i>本人</span></div>
+          <!-- 手機：清單 -->
+          <div id="mlist" class="mlist mobile-only"></div>
+        </section>
 
-      <div id="tab-ranking" class="tab-panel card" hidden>
-        <p class="muted small" id="rank-note"></p>
-        <div class="chart-box"><canvas id="rank-chart"></canvas></div>
-        <div class="table-wrap"><table id="rank-table" class="table"></table></div>
-        <div id="detail" class="detail" hidden>
-          <h3 id="detail-title"></h3>
-          <div class="radar-box"><canvas id="radar-chart"></canvas></div>
-        </div>
-      </div>
+        <section id="tab-ranking" class="tab-panel" hidden>
+          <div class="rank-layout">
+            <div class="rank-left">
+              <p class="muted small rank-note" id="rank-note"></p>
+              <div class="chart-box desktop-only"><canvas id="rank-chart"></canvas></div>
+              <div class="table-wrap desktop-only"><table id="rank-table" class="table"></table></div>
+              <div id="rank-cards" class="rank-cards mobile-only"></div>
+            </div>
+            <div id="detail" class="detail desktop-only">
+              <h3 id="detail-title">點選報告者查看各向度</h3>
+              <div class="radar-box"><canvas id="radar-chart"></canvas></div>
+            </div>
+          </div>
+        </section>
 
-      <div id="tab-podium" class="tab-panel card" hidden>
-        <div class="panel-head">
-          <button id="btn-reveal" class="btn btn-primary">🎉 揭曉前三名</button>
-          <button id="btn-fullscreen" class="btn btn-ghost btn-sm">⛶ 全螢幕（投影用）</button>
-        </div>
-        <div id="podium-stage" class="podium-stage"></div>
-      </div>
+        <section id="tab-podium" class="tab-panel" hidden>
+          <div class="panel-head">
+            <button id="btn-reveal" class="btn btn-primary">🎉 揭曉前三名</button>
+            <button id="btn-fullscreen" class="btn btn-ghost btn-sm">⛶ 全螢幕（投影用）</button>
+          </div>
+          <div id="podium-stage" class="podium-stage"></div>
+        </section>
 
-      <details class="card danger">
-        <summary>⚠️ 危險區域</summary>
-        <p class="muted small">清除所有評分資料（例如測試完、或下一個班級使用前）。此動作無法復原，建議先匯出 CSV。</p>
-        <button id="btn-delete-all" class="btn btn-danger btn-sm">清除所有評分資料</button>
-      </details>
+        <section id="tab-settings" class="tab-panel" hidden>
+          <div id="slot-mobile" class="controls-slot"></div>
+        </section>
+      </main>
+
+      <!-- 手機：底部分頁 -->
+      <nav class="bottom-tabs">
+        <button class="tab active" data-tab="progress"><span>📋</span>進度</button>
+        <button class="tab" data-tab="ranking"><span>🏆</span>排名</button>
+        <button class="tab" data-tab="podium"><span>🥇</span>頒獎台</button>
+        <button class="tab" data-tab="settings"><span>⚙️</span>設定</button>
+      </nav>
     </section>
-  </main>
+  </div>
+
+  <!-- 控制項（依裝置移到側欄或「設定」分頁） -->
+  <div id="controls" class="controls">
+    <div class="ctrl-block">
+      <div class="switch-wrap">
+        <button id="btn-open" class="switch" role="switch" aria-checked="true"><span></span></button>
+        <div><b id="open-text">表單開放中</b><div class="muted small" id="open-sub">評分者可以送出評分</div></div>
+      </div>
+    </div>
+    <div class="ctrl-block">
+      <label class="check"><input type="checkbox" id="include-custom" checked /> 計入「自行輸入名字」的評分者</label>
+    </div>
+    <div class="ctrl-block ctrl-btns">
+      <div class="muted small">匯出</div>
+      <button id="btn-export-raw" class="btn btn-ghost btn-sm">⬇️ 評分明細 CSV</button>
+      <button id="btn-export-rank" class="btn btn-ghost btn-sm">⬇️ 排名 CSV</button>
+    </div>
+    <details class="ctrl-block danger">
+      <summary>⚠️ 危險區域</summary>
+      <p class="muted small">清除所有評分資料（測試完、或下一個班級使用前）。無法復原，建議先匯出 CSV。</p>
+      <button id="btn-delete-all" class="btn btn-danger btn-sm">清除所有評分資料</button>
+    </details>
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script type="module" src="js/admin.js"></script>
