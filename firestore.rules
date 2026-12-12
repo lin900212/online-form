@@ -23,10 +23,15 @@ service cloud.firestore {
     function validRater(raterId) {
       let d = request.resource.data;
       return validId(raterId, d.role)
-        && d.keys().hasOnly(['role', 'name', 'num', 'custom', 'scores', 'updatedAt'])
+        && d.keys().hasOnly(['role', 'name', 'num', 'custom', 'scores', 'updatedAt', 'locked', 'lockedAt'])
         && d.role in ['teacher', 'student']
         && d.name is string && d.name.size() > 0 && d.name.size() <= 30
-        && d.scores is map && d.scores.size() <= 200;
+        && d.scores is map && d.scores.size() <= 200
+        && (!('locked' in d) || d.locked is bool);
+    }
+
+    function notLocked() {
+      return !('locked' in resource.data) || resource.data.locked != true;
     }
 
     // 表單開關
@@ -39,7 +44,8 @@ service cloud.firestore {
     match /raters/{raterId} {
       allow get: if true;               // 評分者讀回自己的進度
       allow list: if isAdmin();         // 只有老師能列出全部（排名）
-      allow create, update: if formOpen() && validRater(raterId);
+      allow create: if formOpen() && validRater(raterId);
+      allow update: if isAdmin() || (formOpen() && notLocked() && validRater(raterId));
       allow delete: if isAdmin();
     }
   }

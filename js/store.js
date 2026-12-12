@@ -34,9 +34,11 @@ async function createFirebaseStore({ auth: needAuth = false } = {}) {
   return {
     mode: "firebase",
 
-    async loadMyScores(raterId) {
+    async loadMyState(raterId) {
       const snap = await fs.getDoc(fs.doc(db, "raters", raterId));
-      return snap.exists() ? snap.data().scores || {} : {};
+      if (!snap.exists()) return { scores: {}, locked: false, lockedAt: null };
+      const d = snap.data();
+      return { scores: d.scores || {}, locked: d.locked === true, lockedAt: d.lockedAt ?? null };
     },
 
     saveScore(raterId, rater, presenterNum, dims) {
@@ -48,6 +50,22 @@ async function createFirebaseStore({ auth: needAuth = false } = {}) {
           num: rater.num ?? null,
           custom: !!rater.custom,
           scores: { [pkey(presenterNum)]: { d: dims, at: fs.serverTimestamp() } },
+          updatedAt: fs.serverTimestamp(),
+        },
+        { merge: true }
+      );
+    },
+
+    lockRater(raterId, rater) {
+      return fs.setDoc(
+        fs.doc(db, "raters", raterId),
+        {
+          role: rater.role,
+          name: rater.name,
+          num: rater.num ?? null,
+          custom: !!rater.custom,
+          locked: true,
+          lockedAt: fs.serverTimestamp(),
           updatedAt: fs.serverTimestamp(),
         },
         { merge: true }
@@ -114,8 +132,9 @@ function createDemoStore() {
   return {
     mode: "demo",
 
-    async loadMyScores(raterId) {
-      return read(K_RATERS, {})[raterId]?.scores || {};
+    async loadMyState(raterId) {
+      const d = read(K_RATERS, {})[raterId];
+      return { scores: d?.scores || {}, locked: d?.locked === true, lockedAt: d?.lockedAt ?? null };
     },
 
     async saveScore(raterId, rater, presenterNum, dims) {
@@ -123,7 +142,25 @@ function createDemoStore() {
       if (read(K_SETTINGS, { open: true }).open === false) throw new Error("表單已關閉");
       const all = read(K_RATERS, {});
       const doc = all[raterId] || { role: rater.role, name: rater.name, num: rater.num ?? null, custom: !!rater.custom, scores: {} };
+      if (doc.locked) {
+        const err = new Error("已鎖定");
+        err.code = "permission-denied";
+        throw err;
+      }
       doc.scores[pkey(presenterNum)] = { d: dims, at: Date.now() };
+      doc.updatedAt = Date.now();
+      all[raterId] = doc;
+      write(K_RATERS, all);
+      notify();
+    },
+
+    async lockRater(raterId, rater) {
+      await delay(250);
+      if (read(K_SETTINGS, { open: true }).open === false) throw new Error("表單已關閉");
+      const all = read(K_RATERS, {});
+      const doc = all[raterId] || { role: rater.role, name: rater.name, num: rater.num ?? null, custom: !!rater.custom, scores: {} };
+      doc.locked = true;
+      doc.lockedAt = Date.now();
       doc.updatedAt = Date.now();
       all[raterId] = doc;
       write(K_RATERS, all);

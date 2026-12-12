@@ -59,6 +59,8 @@ h2 { font-size: 1.15rem; }
 .btn:disabled { opacity: .5; }
 .btn-primary { background: var(--primary); color: #fff; }
 .btn-primary:disabled { background: #a9b9de; opacity: 1; }
+.btn-ok { background: var(--ok); color: #fff; }
+.btn-ok:disabled { background: #9bd0b3; opacity: 1; }
 .btn-ghost { background: transparent; border-color: var(--line); }
 .btn-warn { background: var(--warn-soft); color: #8a5a10; border-color: #f0d3a6; }
 .btn-danger { background: var(--err); color: #fff; }
@@ -92,6 +94,8 @@ h2 { font-size: 1.15rem; }
 .table tbody tr:hover { background: #faf9f7; }
 .row-missing { background: #fff8f0; }
 .row-self { color: #b5b0a7; cursor: default !important; }
+.row-locked { cursor: default !important; }
+.row-locked:hover { background: transparent !important; }
 
 .toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 70px); transform: translate(-50%, -16px); opacity: 0; visibility: hidden; width: max-content; max-width: min(92vw, 520px); padding: 12px 20px; border-radius: 14px; color: #fff; font-size: 1rem; box-shadow: 0 8px 30px rgba(0,0,0,.2); transition: transform .25s ease, opacity .25s, visibility .25s; z-index: 100; text-align: center; pointer-events: none; }
 .toast.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; }
@@ -211,7 +215,8 @@ body.app { height: 100vh; height: 100dvh; display: flex; flex-direction: column;
 .missing-box { background: var(--warn-soft); border-radius: 12px; padding: 10px 12px; margin-top: 12px; max-height: 30%; overflow-y: auto; flex-shrink: 0; }
 .missing-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .done-table-wrap { flex: 1; min-height: 0; margin-top: 12px; }
-.done-card #btn-back { flex-shrink: 0; }
+.done-actions { flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.done-actions .btn-block { margin-top: 0; }
 
 /* ---------- 手機微調 ---------- */
 @media (max-width: 899px) {

@@ -183,6 +183,7 @@ function renderStats() {
   const rows = completionRows(state.raters, STUDENTS, TEACHERS);
   const group = (role) => rows.filter((r) => r.role === role);
   const complete = (list) => list.filter((r) => r.done >= r.expected).length;
+  const lockedN = (list) => list.filter((r) => r.locked).length;
   const started = (list) => list.filter((r) => r.done > 0).length;
   const sumDone = rows.reduce((a, r) => a + r.done, 0);
   const sumExp = rows.reduce((a, r) => a + r.expected, 0);
@@ -192,8 +193,8 @@ function renderStats() {
 
   $("#stats").innerHTML = [
     card("整體完成率", `${sumExp ? Math.round((sumDone / sumExp) * 100) : 0}%`, `${sumDone} / ${sumExp} 筆`),
-    card("老師完成", `${complete(t)} / ${t.length}`, `進行中 ${started(t) - complete(t)} 位`),
-    card("學生完成", `${complete(s)} / ${s.length}`, `未開始 ${s.length - started(s)} 位`),
+    card("老師完成", `${complete(t)} / ${t.length}`, `已鎖定 ${lockedN(t)} 位`),
+    card("學生完成", `${complete(s)} / ${s.length}`, `已鎖定 ${lockedN(s)}・未開始 ${s.length - started(s)}`),
     card("評分筆數", `${totalScores}`, customN ? `名單外 ${customN} 人` : "&nbsp;"),
   ].join("");
 
@@ -207,9 +208,9 @@ function renderStats() {
 // ---------------------------------------------------------------
 function renderProgress() {
   let rows = completionRows(state.raters, STUDENTS, TEACHERS);
-  if (state.filter === "incomplete") rows = rows.filter((r) => r.done < r.expected);
+  if (state.filter === "incomplete") rows = rows.filter((r) => r.done < r.expected || !r.locked);
 
-  const sortFn = (a, b) => (a.done >= a.expected) - (b.done >= b.expected) || a.done - b.done || (a.num ?? Infinity) - (b.num ?? Infinity);
+  const sortFn = (a, b) => Number(a.locked) - Number(b.locked) || (a.done >= a.expected) - (b.done >= b.expected) || a.done - b.done || (a.num ?? Infinity) - (b.num ?? Infinity);
   const groups = [
     ["👩‍🏫 老師", rows.filter((r) => r.role === "teacher").sort(sortFn)],
     ["🎓 學生", rows.filter((r) => r.role === "student").sort(sortFn)],
@@ -230,7 +231,7 @@ function renderProgress() {
         const at = toDate(r.doc?.updatedAt);
         return `<tr class="${full ? "" : r.done ? "row-partial" : "row-none"}">
           <td class="sticky name-cell">${r.custom ? "" : `<span class="muted">${pad(r.num)}</span> `}${esc(r.name)}${r.custom ? ` <span class="tag">名單外</span>` : ""}</td>
-          <td class="nowrap"><div class="mini-bar"><div style="width:${pct}%" class="${full ? "full" : ""}"></div></div>${r.done}/${r.expected}</td>
+          <td class="nowrap"><div class="mini-bar"><div style="width:${pct}%" class="${full ? "full" : ""}"></div></div>${r.done}/${r.expected}${r.locked ? " 🔒" : ""}</td>
           <td class="nowrap muted small">${at ? at.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" }) : "—"}</td>
           ${STUDENTS.map((s) => isSelf(r, s.num) ? `<td class="c self">—</td>` : r.filled.has(s.num) ? `<td class="c ok">✓</td>` : `<td class="c miss"></td>`).join("")}
         </tr>`;
@@ -239,7 +240,8 @@ function renderProgress() {
 }
 
 function missingText(r, { compact = false } = {}) {
-  if (r.done >= r.expected) return "✅ 全部完成";
+  if (r.locked) return "🔒 已確認鎖定";
+  if (r.done >= r.expected) return "✅ 已填完（未鎖定）";
   if (r.done === 0) return "尚未開始";
   const miss = STUDENTS.filter((s) => !isSelf(r, s.num) && !r.filled.has(s.num)).map((s) => s.num);
   if (compact && miss.length > 8) return `缺 ${miss.length} 位（${miss.slice(0, 8).join("、")}…）`;
@@ -265,7 +267,7 @@ function renderMobileList(groups) {
 }
 
 function copyMissing() {
-  const rows = completionRows(state.raters, STUDENTS, TEACHERS).filter((r) => r.done < r.expected);
+  const rows = completionRows(state.raters, STUDENTS, TEACHERS).filter((r) => r.done < r.expected || !r.locked);
   if (!rows.length) { toast("全部完成 🎉", "ok"); return; }
   const text = rows.map((r) => `${roleLabel(r.role)} ${r.custom ? "名單外" : pad(r.num)} ${r.name}：${missingText(r)}`).join("\n");
   navigator.clipboard.writeText(text).then(() => toast(`已複製 ${rows.length} 位`, "ok"), () => alert(text));

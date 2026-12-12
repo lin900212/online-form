@@ -1,6 +1,6 @@
 import { COURSE_TITLE, COURSE_SUBTITLE, DIMENSIONS, SCALE_LABELS, STUDENTS, TEACHERS } from "./config.js";
 import { createStore } from "./store.js";
-import { pkey, pad, roleLabel, raterIdOf, normName, isSelf, expectedPresenters, nextUnfilled, esc } from "./logic.js";
+import { pkey, pad, roleLabel, raterIdOf, normName, isSelf, expectedPresenters, nextUnfilled, esc, toDate } from "./logic.js";
 
 const $ = (s) => document.querySelector(s);
 const N_DIMS = DIMENSIONS.length;
@@ -14,6 +14,9 @@ const state = {
   rater: null,
   raterId: null,
   scores: {},          // { p3: { d: [..] } }
+  locked: false,       // 已確認最終分數（不可再修改）
+  lockedAt: null,
+  locking: false,
   pending: new Set(),  // 送出中的報告者編號
   current: null,
   sel: [],
@@ -71,7 +74,7 @@ function route() {
   renderWho();
   if (!state.open) return show("closed");
   if (!state.rater) return show("identity");
-  if (state.view === "done") { renderDone(); return show("done"); }
+  if (state.locked || state.view === "done") { renderDone(); return show("done"); }
   renderScore();
   show("score");
 }
@@ -139,10 +142,16 @@ function bindIdentity() {
 async function enterAs(rater, { silent = false } = {}) {
   state.rater = rater;
   state.raterId = raterIdOf(rater);
+  state.locked = false;
+  state.lockedAt = null;
+  state.locking = false;
   localStorage.setItem(LS_RATER, JSON.stringify(rater));
   show("loading");
   try {
-    state.scores = await state.store.loadMyScores(state.raterId);
+    const my = await state.store.loadMyState(state.raterId);
+    state.scores = my.scores;
+    state.locked = my.locked;
+    state.lockedAt = my.lockedAt;
   } catch (e) {
     console.error(e);
     state.scores = {};
@@ -150,7 +159,7 @@ async function enterAs(rater, { silent = false } = {}) {
   }
   // 從第 1 位開始找第一個未評分的人
   const first = nextUnfilled(STUDENTS, STUDENTS[STUDENTS.length - 1].num, isFilled, rater);
-  if (first == null) {
+  if (state.locked || first == null) {
     state.view = "done";
   } else {
     state.view = "score";
@@ -161,10 +170,10 @@ async function enterAs(rater, { silent = false } = {}) {
 }
 
 function changeIdentity() {
-  if (state.pending.size) { toast("送出中，請稍候", "warn"); return; }
+  if (state.pending.size || state.locking) { toast("送出中，請稍候", "warn"); return; }
   if (!confirm("確定更換身份？")) return;
   localStorage.removeItem(LS_RATER);
-  Object.assign(state, { rater: null, raterId: null, scores: {}, current: null, view: "identity" });
+  Object.assign(state, { rater: null, raterId: null, scores: {}, locked: false, lockedAt: null, locking: false, current: null, view: "identity" });
   $("#name-step").hidden = true;
   document.querySelectorAll(".role-btn").forEach((b) => b.classList.remove("active"));
   route();
@@ -188,6 +197,7 @@ function setCurrent(num) {
 }
 
 function goTo(num) {
+  if (state.locked) return;
   setCurrent(num);
   state.view = "score";
   closeSheet();
@@ -214,9 +224,11 @@ function closeSheet() { $("#sheet").hidden = true; }
 
 function bindScore() {
   $("#btn-submit").addEventListener("click", submit);
+  $("#btn-lock").addEventListener("click", confirmLock);
   document.querySelectorAll(".btn-summary").forEach((b) =>
     b.addEventListener("click", () => { state.view = "done"; route(); }));
   $("#btn-back").addEventListener("click", () => {
+    if (state.locked) return;
     const first = nextUnfilled(STUDENTS, STUDENTS[STUDENTS.length - 1].num, isFilled, state.rater);
     goTo(first ?? state.current ?? expectedPresenters(state.rater, STUDENTS)[0].num);
   });
@@ -366,6 +378,7 @@ function renderSubmit() {
 }
 
 function submit() {
+  if (state.locked) { toast("已確認最終分數，無法再修改", "warn"); return; }
   const num = state.current;
   const dims = [...state.sel];
   if (dims.some((v) => v == null) || isSelf(state.rater, num)) return;
@@ -415,20 +428,66 @@ function submit() {
 }
 
 // ---------------------------------------------------------------
-// 總覽
+// 總覽與最終確認鎖定
 // ---------------------------------------------------------------
+async function confirmLock() {
+  if (state.locked || state.locking) return;
+  if (!navigator.onLine) { toast("❌ 目前無網路，請連網後再確認", "error", 4000); return; }
+  if (state.pending.size) { toast("⏳ 尚有評分同步中，請稍候再確認", "warn"); return; }
+  const missing = expectedPresenters(state.rater, STUDENTS).filter((s) => !isFilled(s.num));
+  if (missing.length) { toast(`尚有 ${missing.length} 位未評`, "warn"); return; }
+  if (!confirm("確定送出最終分數？\n確認後將鎖定，無法再修改。")) return;
+
+  state.locking = true;
+  renderDone();
+  try {
+    await state.store.lockRater(state.raterId, state.rater);
+    state.locked = true;
+    state.lockedAt = Date.now();
+    toast("🔒 已確認最終分數，謝謝參與！", "ok", 4000);
+  } catch (e) {
+    console.error(e);
+    const reason = e?.code === "permission-denied" ? "（表單已截止或已鎖定）" : "";
+    toast(`❌ 確認失敗${reason}，請再試一次`, "error", 5000);
+  } finally {
+    state.locking = false;
+    route();
+  }
+}
+
 function renderDone() {
   const expected = expectedPresenters(state.rater, STUDENTS);
   const missing = expected.filter((s) => !isFilled(s.num));
   const pendingN = state.pending.size;
+  const locked = state.locked;
 
-  $("#done-head").innerHTML = missing.length === 0
-    ? `<div class="big-emoji">🎉</div><h2>全部完成（${expected.length} 位）</h2>
-       <p class="muted">${pendingN ? `⏳ ${pendingN} 筆同步中，請勿關閉` : "已全部送出，謝謝！"}</p>`
-    : `<div class="big-emoji">📝</div><h2>尚有 ${missing.length} 位未評</h2>
-       <p class="muted">已完成 ${expected.length - missing.length} / ${expected.length}</p>`;
+  if (locked) {
+    const at = toDate(state.lockedAt);
+    const timeStr = at ? `・${at.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" })}` : "";
+    $("#done-head").innerHTML = `<div class="big-emoji">🔒</div><h2>已確認最終分數</h2>
+      <p class="muted">分數已鎖定，無法再修改${timeStr}</p>`;
+  } else if (missing.length === 0) {
+    $("#done-head").innerHTML = `<div class="big-emoji">📋</div><h2>已填完 ${expected.length} 位，請核對分數</h2>
+      <p class="muted">${pendingN ? `⏳ ${pendingN} 筆同步中，請稍候` : "核對無誤後請按下方按鈕確認，送出後無法修改"}</p>`;
+  } else {
+    $("#done-head").innerHTML = `<div class="big-emoji">📝</div><h2>尚有 ${missing.length} 位未評</h2>
+      <p class="muted">已完成 ${expected.length - missing.length} / ${expected.length}・全部評完才可確認最終分數</p>`;
+  }
 
-  $("#missing").innerHTML = missing.length
+  const lockBtn = $("#btn-lock");
+  lockBtn.hidden = locked || missing.length > 0;
+  lockBtn.disabled = pendingN > 0 || state.locking;
+  lockBtn.textContent = state.locking
+    ? "鎖定中…"
+    : pendingN > 0
+      ? `⏳ ${pendingN} 筆同步中，請稍候`
+      : "🔒 確認最終分數（送出後無法修改）";
+
+  const backBtn = $("#btn-back");
+  backBtn.hidden = locked;
+  backBtn.textContent = missing.length === 0 ? "← 返回修改" : "← 返回評分";
+
+  $("#missing").innerHTML = !locked && missing.length
     ? `<div class="missing-box"><b>未評（點擊前往）</b><div class="missing-list">
         ${missing.map((s) => `<button class="btn btn-warn btn-sm" data-num="${s.num}">${esc(label(s.num))}</button>`).join("")}
        </div></div>`
@@ -440,13 +499,17 @@ function renderDone() {
     <tbody>${STUDENTS.map((s) => {
       const self = isSelf(state.rater, s.num);
       const sc = state.scores[pkey(s.num)];
-      const status = self ? "本人" : !sc ? "⚪" : state.pending.has(s.num) ? "⏳" : "✅";
-      return `<tr class="${self ? "row-self" : sc ? "" : "row-missing"}" data-num="${s.num}">
+      const ok = validScore(sc);
+      const status = self ? "本人" : !ok ? "⚪" : state.pending.has(s.num) ? "⏳" : locked ? "🔒" : "✅";
+      const cls = self ? "row-self" : locked ? "row-locked" : ok ? "" : "row-missing";
+      return `<tr class="${cls}" data-num="${s.num}">
         <td>${pad(s.num)}</td><td>${esc(s.name)}</td>
-        ${DIMENSIONS.map((_, i) => `<td>${sc ? sc.d[i] : ""}</td>`).join("")}
-        <td><b>${sc ? sc.d.reduce((a, b) => a + b, 0) : ""}</b></td><td class="nowrap">${status}</td></tr>`;
+        ${DIMENSIONS.map((_, i) => `<td>${ok ? sc.d[i] : ""}</td>`).join("")}
+        <td><b>${ok ? sc.d.reduce((a, b) => a + b, 0) : ""}</b></td><td class="nowrap">${status}</td></tr>`;
     }).join("")}</tbody>`;
-  $("#done-table").querySelectorAll("tbody tr:not(.row-self)").forEach((tr) => (tr.onclick = () => goTo(Number(tr.dataset.num))));
+  if (!locked) {
+    $("#done-table").querySelectorAll("tbody tr:not(.row-self)").forEach((tr) => (tr.onclick = () => goTo(Number(tr.dataset.num))));
+  }
 }
 
 // ---------------------------------------------------------------

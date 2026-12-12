@@ -114,7 +114,7 @@ export function completionRows(raters, students, teachers) {
     const expected = expectedPresenters(rater, students);
     const scores = (doc && doc.scores) || {};
     const filled = new Set(expected.filter((s) => scores[pkey(s.num)]).map((s) => s.num));
-    return { ...rater, id: raterIdOf(rater), filled, expected: expected.length, done: filled.size, doc };
+    return { ...rater, id: raterIdOf(rater), filled, expected: expected.length, done: filled.size, locked: Boolean(doc && doc.locked), doc };
   };
   for (const t of teachers) {
     const rater = { role: "teacher", num: t.num, name: t.name, custom: false };
