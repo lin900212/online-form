@@ -40,7 +40,13 @@ init();
 
 async function init() {
   $("#title").textContent = `${COURSE_TITLE}｜後台`;
-  state.store = await createStore();
+  try {
+    state.store = await createStore({ auth: true });
+  } catch (e) {
+    console.error(e);
+    $("#screen-loading").innerHTML = `<div class="card center"><h2>無法連線</h2><p class="muted">請檢查網路後重新整理</p></div>`;
+    return;
+  }
   if (state.store.mode === "demo") $("#demo-banner").hidden = false;
   bind();
   placeControls();
@@ -50,7 +56,15 @@ async function init() {
     renderAll();
   });
 
+  // 保底：若手機瀏覽器驗證狀態遲遲未回傳，自動顯示登入頁避免無限卡在載入中
+  let authResolved = false;
+  const authFallback = setTimeout(() => {
+    if (!authResolved) show("login");
+  }, 6000);
+
   state.store.onAuth((user) => {
+    authResolved = true;
+    clearTimeout(authFallback);
     state.unsub?.(); state.unsub = null;
     state.unsubSettings?.(); state.unsubSettings = null;
     renderAccount(user);
@@ -81,8 +95,27 @@ function renderAccount(user) {
 // 事件
 // ---------------------------------------------------------------
 function bind() {
-  $("#btn-login").onclick = () => state.store.signIn().catch((e) => toast(`登入失敗：${e.message}`, "error"));
-  $("#btn-logout2").onclick = () => state.store.signOut();
+  $("#btn-login").onclick = async () => {
+    const btn = $("#btn-login");
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = "開啟登入視窗…";
+    try {
+      await state.store.signIn();
+    } catch (e) {
+      if (e?.code === "auth/popup-blocked") toast("請允許彈出視窗後再試一次", "warn", 4500);
+      else if (e?.code !== "auth/popup-closed-by-user" && e?.code !== "auth/cancelled-popup-request") {
+        toast(`登入失敗：${e?.message || e}`, "error", 5000);
+      }
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Google 登入";
+    }
+  };
+  $("#btn-logout2").onclick = async () => {
+    try { await state.store.signOut(); } catch (e) { console.error(e); }
+    show("login");
+  };
 
   $("#btn-open").onclick = async () => {
     const next = !state.open;
@@ -195,10 +228,11 @@ function renderProgress() {
     </tbody>`;
 }
 
-function missingText(r) {
+function missingText(r, { compact = false } = {}) {
   if (r.done >= r.expected) return "✅ 全部完成";
   if (r.done === 0) return "尚未開始";
   const miss = STUDENTS.filter((s) => !isSelf(r, s.num) && !r.filled.has(s.num)).map((s) => s.num);
+  if (compact && miss.length > 8) return `缺 ${miss.length} 位（${miss.slice(0, 8).join("、")}…）`;
   return `缺 ${miss.join("、")} 號`;
 }
 
@@ -215,7 +249,7 @@ function renderMobileList(groups) {
           <span class="m-cnt">${r.done}/${r.expected}</span>
         </div>
         <div class="progress"><div class="progress-bar ${full ? "" : "warn"}" style="width:${pct}%"></div></div>
-        <div class="m-miss"><span>${missingText(r)}</span><span class="muted">${at ? at.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" }) : ""}</span></div>
+        <div class="m-miss"><span>${missingText(r, { compact: true })}</span><span class="muted">${at ? at.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" }) : ""}</span></div>
       </div>`;
     }).join("")}`).join("") || `<p class="muted center">全部完成 🎉</p>`;
 }

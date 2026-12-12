@@ -5,23 +5,30 @@ import { pkey } from "./logic.js";
 const FB_VER = "10.12.2";
 const hasFirebase = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
 
-export async function createStore() {
-  return hasFirebase ? createFirebaseStore() : createDemoStore();
+export async function createStore(opts = {}) {
+  return hasFirebase ? createFirebaseStore(opts) : createDemoStore();
 }
 
 // ---------------------------------------------------------------
 // Firebase
 // ---------------------------------------------------------------
-async function createFirebaseStore() {
+async function createFirebaseStore({ auth: needAuth = false } = {}) {
   const base = `https://www.gstatic.com/firebasejs/${FB_VER}`;
-  const [{ initializeApp }, fs, au] = await Promise.all([
+  const imports = [
     import(`${base}/firebase-app.js`),
     import(`${base}/firebase-firestore.js`),
-    import(`${base}/firebase-auth.js`),
-  ]);
+  ];
+  if (needAuth) imports.push(import(`${base}/firebase-auth.js`));
+  const [{ initializeApp }, fs, au] = await Promise.all(imports);
   const app = initializeApp(firebaseConfig);
   const db = fs.getFirestore(app);
-  const auth = au.getAuth(app);
+  // 用 localStorage / sessionStorage 持久層取代 IndexedDB，避免 iOS Chrome 換帳號或重整時卡死
+  const auth = au
+    ? au.initializeAuth(app, {
+        persistence: [au.browserLocalPersistence, au.browserSessionPersistence],
+        popupRedirectResolver: au.browserPopupRedirectResolver,
+      })
+    : null;
   const settingsRef = fs.doc(db, "meta", "settings");
 
   return {
@@ -61,7 +68,11 @@ async function createFirebaseStore() {
         cb(user ? { email: user.email, isAdmin: ADMIN_EMAILS.includes(user.email) } : null)
       );
     },
-    signIn: () => au.signInWithPopup(auth, new au.GoogleAuthProvider()),
+    signIn() {
+      const provider = new au.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      return au.signInWithPopup(auth, provider);
+    },
     signOut: () => au.signOut(auth),
 
     watchAllRaters(cb, onError) {

@@ -54,6 +54,12 @@ async function init() {
   state.ready = true;
   route();
 
+  const syncOnline = () => { $("#offline-banner").hidden = navigator.onLine; };
+  syncOnline();
+  window.addEventListener("online", syncOnline);
+  window.addEventListener("offline", syncOnline);
+  window.addEventListener("resize", () => requestAnimationFrame(fitDimHeads));
+
   window.addEventListener("beforeunload", (e) => {
     if (state.pending.size) { e.preventDefault(); e.returnValue = ""; }
   });
@@ -322,6 +328,21 @@ function renderDims() {
     </div>`).join("");
   const complete = state.sel.every((v) => v != null);
   $("#total").textContent = complete ? state.sel.reduce((a, b) => a + b, 0) : "—";
+  requestAnimationFrame(fitDimHeads);
+}
+
+/** 手機上題項＋說明維持單行不換行，若文字過長優先縮小字體 */
+function fitDimHeads() {
+  if (isDesktop()) return;
+  for (const el of document.querySelectorAll("#dims .dim-head")) {
+    el.style.fontSize = "";
+    if (!el.clientWidth) continue;
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth + 1 && size > 9) {
+      size -= 0.5;
+      el.style.fontSize = `${size}px`;
+    }
+  }
 }
 
 function renderSubmit() {
@@ -338,6 +359,7 @@ function submit() {
   const num = state.current;
   const dims = [...state.sel];
   if (dims.some((v) => v == null) || isSelf(state.rater, num)) return;
+  if (!navigator.onLine) { toast("❌ 目前無網路，請連網後再送出", "error", 4000); return; }
   if (state.pending.has(num)) { toast("送出中，請稍候", "warn"); return; }
 
   const k = pkey(num);
