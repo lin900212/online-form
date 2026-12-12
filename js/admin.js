@@ -169,12 +169,11 @@ function renderOpen() {
 // ---------------------------------------------------------------
 function renderStats() {
   const rows = completionRows(state.raters, STUDENTS, TEACHERS);
-  const roster = rows.filter((r) => !r.custom);
-  const group = (role) => roster.filter((r) => r.role === role);
+  const group = (role) => rows.filter((r) => r.role === role);
   const complete = (list) => list.filter((r) => r.done >= r.expected).length;
   const started = (list) => list.filter((r) => r.done > 0).length;
-  const sumDone = roster.reduce((a, r) => a + r.done, 0);
-  const sumExp = roster.reduce((a, r) => a + r.expected, 0);
+  const sumDone = rows.reduce((a, r) => a + r.done, 0);
+  const sumExp = rows.reduce((a, r) => a + r.expected, 0);
   const totalScores = state.raters.reduce((a, r) => a + Object.keys(r.scores || {}).length, 0);
   const t = group("teacher"), s = group("student");
   const customN = rows.filter((r) => r.custom).length;
@@ -255,9 +254,9 @@ function renderMobileList(groups) {
 }
 
 function copyMissing() {
-  const rows = completionRows(state.raters, STUDENTS, TEACHERS).filter((r) => !r.custom && r.done < r.expected);
+  const rows = completionRows(state.raters, STUDENTS, TEACHERS).filter((r) => r.done < r.expected);
   if (!rows.length) { toast("全部完成 🎉", "ok"); return; }
-  const text = rows.map((r) => `${roleLabel(r.role)} ${pad(r.num)} ${r.name}：${missingText(r)}`).join("\n");
+  const text = rows.map((r) => `${roleLabel(r.role)} ${r.custom ? "名單外" : pad(r.num)} ${r.name}：${missingText(r)}`).join("\n");
   navigator.clipboard.writeText(text).then(() => toast(`已複製 ${rows.length} 位`, "ok"), () => alert(text));
 }
 

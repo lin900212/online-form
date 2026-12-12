@@ -96,7 +96,7 @@ function bindIdentity() {
       $("#name-select").innerHTML =
         `<option value="">— 選擇姓名 —</option>` +
         list.map((p) => `<option value="${p.num}">${pad(p.num)}　${esc(p.name)}</option>`).join("") +
-        `<option value="__custom">✏️ 不在名單，自行輸入</option>`;
+        `<option value="__custom">✏️ 自行輸入姓名</option>`;
       $("#custom-wrap").hidden = true;
       $("#name-step").hidden = false;
     });
