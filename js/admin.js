@@ -197,11 +197,10 @@ function renderProgress() {
   let rows = completionRows(state.raters, STUDENTS, TEACHERS);
   if (state.filter === "incomplete") rows = rows.filter((r) => r.done < r.expected);
 
-  const sortFn = (a, b) => (a.done >= a.expected) - (b.done >= b.expected) || a.done - b.done || (a.num ?? 0) - (b.num ?? 0);
+  const sortFn = (a, b) => (a.done >= a.expected) - (b.done >= b.expected) || a.done - b.done || (a.num ?? Infinity) - (b.num ?? Infinity);
   const groups = [
-    ["👩‍🏫 老師", rows.filter((r) => r.role === "teacher" && !r.custom).sort(sortFn)],
-    ["🎓 學生", rows.filter((r) => r.role === "student" && !r.custom).sort(sortFn)],
-    ["✏️ 名單外", rows.filter((r) => r.custom).sort(sortFn)],
+    ["👩‍🏫 老師", rows.filter((r) => r.role === "teacher").sort(sortFn)],
+    ["🎓 學生", rows.filter((r) => r.role === "student").sort(sortFn)],
   ];
   const cols = STUDENTS.length + 3;
   renderMobileList(groups);
@@ -218,7 +217,7 @@ function renderProgress() {
         const pct = r.expected ? (r.done / r.expected) * 100 : 0;
         const at = toDate(r.doc?.updatedAt);
         return `<tr class="${full ? "" : r.done ? "row-partial" : "row-none"}">
-          <td class="sticky name-cell">${r.custom ? "" : `<span class="muted">${pad(r.num)}</span> `}${esc(r.name)}${r.custom ? ` <span class="tag">${roleLabel(r.role)}</span>` : ""}</td>
+          <td class="sticky name-cell">${r.custom ? "" : `<span class="muted">${pad(r.num)}</span> `}${esc(r.name)}${r.custom ? ` <span class="tag">名單外</span>` : ""}</td>
           <td class="nowrap"><div class="mini-bar"><div style="width:${pct}%" class="${full ? "full" : ""}"></div></div>${r.done}/${r.expected}</td>
           <td class="nowrap muted small">${at ? at.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" }) : "—"}</td>
           ${STUDENTS.map((s) => isSelf(r, s.num) ? `<td class="c self">—</td>` : r.filled.has(s.num) ? `<td class="c ok">✓</td>` : `<td class="c miss"></td>`).join("")}
@@ -244,7 +243,7 @@ function renderMobileList(groups) {
       const at = toDate(r.doc?.updatedAt);
       return `<div class="m-row ${full ? "full" : r.done ? "partial" : "none"}">
         <div class="m-row-top">
-          <span class="m-name">${r.custom ? "" : `<span class="muted">${pad(r.num)}</span> `}${esc(r.name)}${r.custom ? ` <span class="tag">${roleLabel(r.role)}</span>` : ""}</span>
+          <span class="m-name">${r.custom ? "" : `<span class="muted">${pad(r.num)}</span> `}${esc(r.name)}${r.custom ? ` <span class="tag">名單外</span>` : ""}</span>
           <span class="m-cnt">${r.done}/${r.expected}</span>
         </div>
         <div class="progress"><div class="progress-bar ${full ? "" : "warn"}" style="width:${pct}%"></div></div>
