@@ -1,6 +1,6 @@
-import { COURSE_TITLE, COURSE_SUBTITLE, DIMENSIONS, SCALE_LABELS, STUDENTS, TEACHERS } from "./config.js?v=20261212a";
-import { createStore } from "./store.js?v=20261212a";
-import { pkey, pad, roleLabel, raterIdOf, normName, isSelf, expectedPresenters, nextUnfilled, esc, toDate } from "./logic.js?v=20261212a";
+import { COURSE_TITLE, COURSE_SUBTITLE, DIMENSIONS, SCALE_LABELS, STUDENTS, TEACHERS } from "./config.js?v=20261212b";
+import { createStore } from "./store.js?v=20261212b";
+import { pkey, pad, roleLabel, raterIdOf, normName, isSelf, expectedPresenters, nextUnfilled, esc, toDate } from "./logic.js?v=20261212b";
 
 const $ = (s) => document.querySelector(s);
 const N_DIMS = DIMENSIONS.length;
@@ -143,7 +143,7 @@ function bindIdentity() {
   });
 
   $("#name-custom-btn").addEventListener("click", () => {
-    triggerText.textContent = "✏️ 自行輸入姓名";
+    triggerText.textContent = "✏️ 自行輸入姓名（未出現於名單）";
     setMenuOpen(false);
     $("#custom-wrap").hidden = false;
     $("#custom-name").focus();

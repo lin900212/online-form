@@ -1,6 +1,6 @@
 // 資料層：有 Firebase 設定就用 Firestore；沒有就用示範模式（localStorage）
-import { firebaseConfig, ADMIN_EMAILS } from "./config.js?v=20261212a";
-import { pkey } from "./logic.js?v=20261212a";
+import { firebaseConfig, ADMIN_EMAILS } from "./config.js?v=20261212b";
+import { pkey } from "./logic.js?v=20261212b";
 
 const FB_VER = "10.12.2";
 const hasFirebase = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);

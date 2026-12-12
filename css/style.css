@@ -124,9 +124,10 @@ body.app { height: 100vh; height: 100dvh; display: flex; flex-direction: column;
 .role-btn span { font-size: 2.2rem; }
 .role-btn.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
 .name-step { margin-top: 20px; padding-top: 18px; border-top: 1px dashed var(--line); }
-.picker-trigger { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 13px 14px; border-radius: 12px; border: 2px solid var(--line); background: #fff; font-size: 1.08rem; text-align: left; transition: border-color .15s; }
+.picker-trigger { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 13px 14px; border-radius: 12px; border: 2px solid var(--line); background: #fff; font-size: clamp(14px, 4vw, 17px); text-align: left; transition: border-color .15s; }
+.picker-trigger > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .picker-trigger:hover, .picker-trigger[aria-expanded="true"] { border-color: var(--primary); }
-.picker-caret { color: var(--muted); transition: transform .18s; font-size: 1rem; }
+.picker-caret { color: var(--muted); transition: transform .18s; font-size: 1rem; flex-shrink: 0; }
 .picker-trigger[aria-expanded="true"] .picker-caret { transform: rotate(180deg); color: var(--primary); }
 .picker-menu { margin-top: 8px; border: 2px solid var(--line); border-radius: 12px; background: #fff; overflow: hidden; box-shadow: 0 6px 20px rgba(0,0,0,.07); }
 .picker-list { max-height: min(34dvh, 260px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 6px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
@@ -137,7 +138,7 @@ body.app { height: 100vh; height: 100dvh; display: flex; flex-direction: column;
 .picker-opt:hover, .picker-opt:focus-visible { background: var(--primary-soft); color: var(--primary); outline: none; }
 .picker-opt .num { color: var(--muted); font-size: .86rem; font-variant-numeric: tabular-nums; }
 .picker-opt:hover .num { color: var(--primary); }
-.picker-custom { width: 100%; border: 0; border-top: 1px solid var(--line); background: #faf9f7; padding: 11px 14px; font-weight: 600; color: var(--primary); font-size: .98rem; text-align: center; }
+.picker-custom { width: 100%; border: 0; border-top: 1px solid var(--line); background: #faf9f7; padding: 11px 8px; font-weight: 600; color: var(--primary); font-size: clamp(13px, 3.7vw, 15.5px); text-align: center; white-space: nowrap; }
 .picker-custom:hover { background: var(--primary-soft); }
 .custom-wrap { display: grid; gap: 10px; margin-top: 12px; }
 .hint { color: var(--muted); font-size: .85rem; margin: 10px 0 0; }

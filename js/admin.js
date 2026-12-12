@@ -1,7 +1,7 @@
-import { COURSE_TITLE, DIMENSIONS, STUDENTS, TEACHERS, WEIGHTS } from "./config.js?v=20261212a";
-import { createStore } from "./store.js?v=20261212a";
-import { pkey, pad, roleLabel, isSelf, computeResults, completionRows, toPercent, fmt, esc, toDate } from "./logic.js?v=20261212a";
-import { unlockAudio, playDrumroll, playPlaceReveal, playChampionFanfare, stopAll, setMuted, isMuted } from "./sound.js?v=20261212a";
+import { COURSE_TITLE, DIMENSIONS, STUDENTS, TEACHERS, WEIGHTS } from "./config.js?v=20261212b";
+import { createStore } from "./store.js?v=20261212b";
+import { pkey, pad, roleLabel, isSelf, computeResults, completionRows, toPercent, fmt, esc, toDate } from "./logic.js?v=20261212b";
+import { unlockAudio, playDrumroll, playPlaceReveal, playChampionFanfare, stopAll, setMuted, isMuted } from "./sound.js?v=20261212b";
 
 const $ = (s) => document.querySelector(s);
 const N_DIMS = DIMENSIONS.length;
