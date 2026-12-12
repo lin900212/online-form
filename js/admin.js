@@ -1,6 +1,7 @@
 import { COURSE_TITLE, DIMENSIONS, STUDENTS, TEACHERS, WEIGHTS } from "./config.js";
 import { createStore } from "./store.js";
 import { pkey, pad, roleLabel, isSelf, computeResults, completionRows, toPercent, fmt, esc, toDate } from "./logic.js";
+import { unlockAudio, playDrumroll, playPlaceReveal, playChampionFanfare, stopAll, setMuted, isMuted } from "./sound.js";
 
 const $ = (s) => document.querySelector(s);
 const N_DIMS = DIMENSIONS.length;
@@ -14,6 +15,10 @@ function placeControls() {
 }
 
 function setTab(tab) {
+  if (tab !== "podium" && state.podiumState === "revealing") {
+    clearPodiumTimers();
+    state.podiumState = "idle";
+  }
   state.tab = tab;
   document.body.dataset.tab = tab;
   document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x.dataset.tab === tab));
@@ -33,7 +38,8 @@ const state = {
   charts: {},
   unsub: null,
   unsubSettings: null,
-  podiumShown: false,
+  podiumState: "idle", // idle | revealing | revealed
+  podiumTimers: [],
 };
 
 init();
@@ -138,8 +144,14 @@ function bind() {
   $("#btn-copy-missing").onclick = copyMissing;
   $("#btn-export-raw").onclick = exportRaw;
   $("#btn-export-rank").onclick = exportRank;
-  $("#btn-reveal").onclick = revealPodium;
-  $("#btn-fullscreen").onclick = () => $("#podium-stage").requestFullscreen?.();
+  $("#btn-fullscreen").onclick = toggleFullscreen;
+  document.addEventListener("fullscreenchange", syncStageTools);
+  document.addEventListener("keydown", (e) => {
+    if ((e.code === "Space" || e.code === "Enter") && document.fullscreenElement === $("#podium-stage") && state.podiumState === "idle") {
+      e.preventDefault();
+      revealPodium();
+    }
+  });
 
   $("#btn-delete-all").onclick = async () => {
     const ans = prompt("將刪除全部評分且無法復原\n輸入「刪除」確認");
@@ -153,7 +165,7 @@ function renderAll() {
   renderStats();
   if (state.tab === "progress") renderProgress();
   if (state.tab === "ranking") renderRanking();
-  if (state.tab === "podium") renderPodium(state.podiumShown);
+  if (state.tab === "podium" && state.podiumState !== "revealing") renderPodium(state.podiumState === "revealed");
 }
 
 function renderOpen() {
@@ -366,11 +378,41 @@ function podiumPlaces() {
   return [1, 2, 3].map((rank) => results.filter((r) => r.rank === rank));
 }
 
+function clearPodiumTimers() {
+  state.podiumTimers.forEach(clearTimeout);
+  state.podiumTimers = [];
+  stopAll();
+}
+
+function toggleFullscreen() {
+  const stage = $("#podium-stage");
+  if (document.fullscreenElement) document.exitFullscreen?.();
+  else stage.requestFullscreen?.();
+}
+
+function syncStageTools() {
+  const fsBtn = $("#stage-fs");
+  if (fsBtn) fsBtn.textContent = document.fullscreenElement ? "✕ 離開" : "⛶ 全螢幕";
+  const muteBtn = $("#stage-mute");
+  if (muteBtn) muteBtn.textContent = isMuted() ? "🔇 靜音" : "🔊 音效";
+  const resetBtn = $("#stage-reset");
+  if (resetBtn) resetBtn.hidden = state.podiumState === "idle";
+}
+
 function renderPodium(revealed) {
   const places = podiumPlaces();
   const order = [2, 1, 3]; // 左二、中一、右三
   $("#podium-stage").innerHTML = `
+    <div class="stage-tools">
+      <button id="stage-mute" class="stage-btn" type="button"></button>
+      <button id="stage-reset" class="stage-btn" type="button">↻ 重置</button>
+      <button id="stage-fs" class="stage-btn" type="button"></button>
+    </div>
     <div class="podium-title">🏆 ${esc(COURSE_TITLE)}　前三名</div>
+    <div id="stage-cta" class="stage-cta ${revealed ? "gone" : ""}">
+      <button id="btn-reveal" class="reveal-btn" type="button">🎉 揭曉前三名</button>
+      <span class="reveal-hint">點擊或按空白鍵揭曉（含頒獎音效）</span>
+    </div>
     <div class="podium">
       ${order.map((rank) => {
         const list = places[rank - 1];
@@ -384,20 +426,58 @@ function renderPodium(revealed) {
         </div>`;
       }).join("")}
     </div>`;
+
+  $("#btn-reveal").onclick = revealPodium;
+  $("#stage-mute").onclick = () => { setMuted(!isMuted()); syncStageTools(); };
+  $("#stage-reset").onclick = resetPodium;
+  $("#stage-fs").onclick = toggleFullscreen;
+  syncStageTools();
+}
+
+function resetPodium() {
+  clearPodiumTimers();
+  state.podiumState = "idle";
+  renderPodium(false);
 }
 
 function revealPodium() {
-  if (!podiumPlaces()[0].length) { toast("目前還沒有評分資料", "warn"); return; }
+  const places = podiumPlaces();
+  if (!places[0].length) { toast("目前還沒有評分資料", "warn"); return; }
+  clearPodiumTimers();
+  unlockAudio();
   renderPodium(false);
-  state.podiumShown = true;
+  state.podiumState = "revealing";
   const stage = $("#podium-stage");
-  [3, 2, 1].forEach((rank, i) => {
-    setTimeout(() => {
-      stage.querySelector(`.place-${rank}`).classList.remove("hidden-place");
-      stage.querySelector(`.place-${rank}`).classList.add("reveal");
-      if (rank === 1) confetti(stage);
-    }, 600 + i * 1600);
-  });
+  $("#stage-cta")?.classList.add("gone");
+  syncStageTools();
+
+  const at = (ms, fn) => state.podiumTimers.push(setTimeout(fn, ms));
+  let t = 150;
+
+  for (const rank of [3, 2, 1]) {
+    const hasWinner = places[rank - 1].length > 0;
+    if (!hasWinner) {
+      at(t, () => stage.querySelector(`.place-${rank}`)?.classList.remove("hidden-place"));
+      continue;
+    }
+    const rollMs = rank === 1 ? 1600 : 1150;
+    const peak = rank === 1 ? 0.30 : rank === 2 ? 0.24 : 0.20;
+    at(t, () => playDrumroll(rollMs / 1000, peak));
+    t += rollMs + 60;
+    at(t, () => {
+      const el = stage.querySelector(`.place-${rank}`);
+      el?.classList.remove("hidden-place");
+      el?.classList.add("reveal");
+      if (rank === 1) {
+        playChampionFanfare();
+        confetti(stage);
+        state.podiumState = "revealed";
+      } else {
+        playPlaceReveal(rank);
+      }
+    });
+    t += rank === 1 ? 0 : 1250;
+  }
 }
 
 function confetti(container) {
