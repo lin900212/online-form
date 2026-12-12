@@ -101,31 +101,56 @@ function loadSavedRater() {
 
 function bindIdentity() {
   let role = null;
+  const trigger = $("#name-trigger");
+  const triggerText = $("#name-trigger-text");
+  const menu = $("#name-menu");
+  const listEl = $("#name-list");
+
+  const setMenuOpen = (open) => {
+    menu.hidden = !open;
+    trigger.setAttribute("aria-expanded", String(open));
+  };
+
   for (const btn of document.querySelectorAll(".role-btn")) {
     btn.addEventListener("click", () => {
       role = btn.dataset.role;
       document.querySelectorAll(".role-btn").forEach((b) => b.classList.toggle("active", b === btn));
       const list = role === "teacher" ? TEACHERS : STUDENTS;
-      $("#name-select").innerHTML =
-        `<option value="">— 選擇姓名 —</option>` +
-        list.map((p) => `<option value="${p.num}">${pad(p.num)}　${esc(p.name)}</option>`).join("") +
-        `<option value="__custom">✏️ 自行輸入姓名</option>`;
+      listEl.classList.toggle("single", list.length <= 6);
+      listEl.innerHTML = list
+        .map((p) => `<button class="picker-opt" type="button" role="option" data-num="${p.num}"><span class="num">${pad(p.num)}</span><span>${esc(p.name)}</span></button>`)
+        .join("");
+      listEl.scrollTop = 0;
+      triggerText.textContent = "— 選擇姓名 —";
+      setMenuOpen(false);
       $("#custom-wrap").hidden = true;
       $("#name-step").hidden = false;
     });
   }
 
-  $("#name-select").addEventListener("change", (e) => {
-    const v = e.target.value;
-    if (!v) return;
-    if (v === "__custom") {
-      $("#custom-wrap").hidden = false;
-      $("#custom-name").focus();
-      return;
-    }
+  trigger.addEventListener("click", () => setMenuOpen(menu.hidden));
+
+  listEl.addEventListener("click", (e) => {
+    const opt = e.target.closest(".picker-opt");
+    if (!opt) return;
     const list = role === "teacher" ? TEACHERS : STUDENTS;
-    const p = list.find((x) => x.num === Number(v));
+    const p = list.find((x) => x.num === Number(opt.dataset.num));
+    setMenuOpen(false);
     enterAs({ role, num: p.num, name: p.name, custom: false });
+  });
+
+  $("#name-custom-btn").addEventListener("click", () => {
+    triggerText.textContent = "✏️ 自行輸入姓名";
+    setMenuOpen(false);
+    $("#custom-wrap").hidden = false;
+    $("#custom-name").focus();
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!menu.hidden && !e.target.closest(".picker")) setMenuOpen(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !menu.hidden) setMenuOpen(false);
   });
 
   const goCustom = () => {

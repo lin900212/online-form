@@ -48,7 +48,16 @@
 
         <div id="name-step" class="name-step" hidden>
           <h2><span class="step">2</span>姓名</h2>
-          <select id="name-select" class="select-lg"></select>
+          <div class="picker">
+            <button id="name-trigger" class="picker-trigger" type="button" aria-expanded="false" aria-controls="name-menu">
+              <span id="name-trigger-text">— 選擇姓名 —</span>
+              <span class="picker-caret">▾</span>
+            </button>
+            <div id="name-menu" class="picker-menu" hidden>
+              <div id="name-list" class="picker-list" role="listbox"></div>
+              <button id="name-custom-btn" class="picker-custom" type="button">✏️ 自行輸入姓名</button>
+            </div>
+          </div>
           <div id="custom-wrap" class="custom-wrap" hidden>
             <input id="custom-name" class="input-lg" maxlength="20" placeholder="輸入姓名" autocomplete="name" />
             <button id="custom-go" class="btn btn-primary btn-lg">開始</button>
