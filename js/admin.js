@@ -1,7 +1,7 @@
-import { COURSE_TITLE, DIMENSIONS, STUDENTS, TEACHERS, WEIGHTS } from "./config.js";
-import { createStore } from "./store.js";
-import { pkey, pad, roleLabel, isSelf, computeResults, completionRows, toPercent, fmt, esc, toDate } from "./logic.js";
-import { unlockAudio, playDrumroll, playPlaceReveal, playChampionFanfare, stopAll, setMuted, isMuted } from "./sound.js";
+import { COURSE_TITLE, DIMENSIONS, STUDENTS, TEACHERS, WEIGHTS } from "./config.js?v=20261212a";
+import { createStore } from "./store.js?v=20261212a";
+import { pkey, pad, roleLabel, isSelf, computeResults, completionRows, toPercent, fmt, esc, toDate } from "./logic.js?v=20261212a";
+import { unlockAudio, playDrumroll, playPlaceReveal, playChampionFanfare, stopAll, setMuted, isMuted } from "./sound.js?v=20261212a";
 
 const $ = (s) => document.querySelector(s);
 const N_DIMS = DIMENSIONS.length;
@@ -50,7 +50,7 @@ async function init() {
     state.store = await createStore({ auth: true });
   } catch (e) {
     console.error(e);
-    $("#screen-loading").innerHTML = `<div class="card center"><h2>無法連線</h2><p class="muted">請檢查網路後重新整理</p></div>`;
+    $("#screen-loading").innerHTML = `<div class="card center"><h2>載入失敗</h2><p class="muted">請檢查網路後再試一次</p><button class="btn btn-primary" onclick="location.reload()">重新載入</button></div>`;
     return;
   }
   if (state.store.mode === "demo") $("#demo-banner").hidden = false;

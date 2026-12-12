@@ -1,6 +1,6 @@
-import { COURSE_TITLE, COURSE_SUBTITLE, DIMENSIONS, SCALE_LABELS, STUDENTS, TEACHERS } from "./config.js";
-import { createStore } from "./store.js";
-import { pkey, pad, roleLabel, raterIdOf, normName, isSelf, expectedPresenters, nextUnfilled, esc, toDate } from "./logic.js";
+import { COURSE_TITLE, COURSE_SUBTITLE, DIMENSIONS, SCALE_LABELS, STUDENTS, TEACHERS } from "./config.js?v=20261212a";
+import { createStore } from "./store.js?v=20261212a";
+import { pkey, pad, roleLabel, raterIdOf, normName, isSelf, expectedPresenters, nextUnfilled, esc, toDate } from "./logic.js?v=20261212a";
 
 const $ = (s) => document.querySelector(s);
 const N_DIMS = DIMENSIONS.length;
@@ -42,27 +42,30 @@ async function init() {
 
   try {
     state.store = await createStore();
+    if (state.store.mode === "demo") $("#demo-banner").hidden = false;
+
+    bindIdentity();
+    bindScore();
+
+    state.store.watchSettings(({ open }) => { state.open = open; route(); });
+
+    const saved = loadSavedRater();
+    if (saved) await enterAs(saved, { silent: true });
+    state.ready = true;
+    route();
   } catch (e) {
-    $("#screen-loading").innerHTML = `<div class="card center"><h2>無法連線</h2><p class="muted">請檢查網路後重新整理</p></div>`;
+    console.error(e);
+    $("#screen-loading").innerHTML = `<div class="card center"><h2>載入失敗</h2><p class="muted">請檢查網路後再試一次</p><button class="btn btn-primary" onclick="location.reload()">重新載入</button></div>`;
+    show("loading");
     return;
   }
-  if (state.store.mode === "demo") $("#demo-banner").hidden = false;
-
-  bindIdentity();
-  bindScore();
-
-  state.store.watchSettings(({ open }) => { state.open = open; route(); });
-
-  const saved = loadSavedRater();
-  if (saved) await enterAs(saved, { silent: true });
-  state.ready = true;
-  route();
 
   const syncOnline = () => { $("#offline-banner").hidden = navigator.onLine; };
   syncOnline();
   window.addEventListener("online", syncOnline);
   window.addEventListener("offline", syncOnline);
   window.addEventListener("resize", () => requestAnimationFrame(fitDimHeads));
+  window.addEventListener("pageshow", (e) => { if (e.persisted && !state.ready) location.reload(); });
 
   window.addEventListener("beforeunload", (e) => {
     if (state.pending.size) { e.preventDefault(); e.returnValue = ""; }
@@ -173,14 +176,15 @@ async function enterAs(rater, { silent = false } = {}) {
   localStorage.setItem(LS_RATER, JSON.stringify(rater));
   show("loading");
   try {
-    const my = await state.store.loadMyState(state.raterId);
+    const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 7000));
+    const my = await Promise.race([state.store.loadMyState(state.raterId), timeout]);
     state.scores = my.scores;
     state.locked = my.locked;
     state.lockedAt = my.lockedAt;
   } catch (e) {
     console.error(e);
     state.scores = {};
-    toast("讀取紀錄失敗，請檢查網路", "error");
+    toast("讀取紀錄較慢，已先進入評分頁", "warn", 4000);
   }
   // 從第 1 位開始找第一個未評分的人
   const first = nextUnfilled(STUDENTS, STUDENTS[STUDENTS.length - 1].num, isFilled, rater);

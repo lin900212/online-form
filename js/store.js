@@ -1,6 +1,6 @@
 // 資料層：有 Firebase 設定就用 Firestore；沒有就用示範模式（localStorage）
-import { firebaseConfig, ADMIN_EMAILS } from "./config.js";
-import { pkey } from "./logic.js";
+import { firebaseConfig, ADMIN_EMAILS } from "./config.js?v=20261212a";
+import { pkey } from "./logic.js?v=20261212a";
 
 const FB_VER = "10.12.2";
 const hasFirebase = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
@@ -21,7 +21,13 @@ async function createFirebaseStore({ auth: needAuth = false } = {}) {
   if (needAuth) imports.push(import(`${base}/firebase-auth.js`));
   const [{ initializeApp }, fs, au] = await Promise.all(imports);
   const app = initializeApp(firebaseConfig);
-  const db = fs.getFirestore(app);
+  // 啟用長輪詢自動偵測，避免手機瀏覽器 / 校園 Wi-Fi 的 WebChannel 連線卡住
+  let db;
+  try {
+    db = fs.initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+  } catch {
+    db = fs.getFirestore(app);
+  }
   // 用 localStorage / sessionStorage 持久層取代 IndexedDB，避免 iOS Chrome 換帳號或重整時卡死
   const auth = au
     ? au.initializeAuth(app, {
