@@ -22,7 +22,8 @@ const state = {
 };
 
 const studentByNum = new Map(STUDENTS.map((s) => [s.num, s]));
-const isFilled = (num) => Boolean(state.scores[pkey(num)]);
+const validScore = (sc) => Boolean(sc && Array.isArray(sc.d) && sc.d.length === N_DIMS);
+const isFilled = (num) => validScore(state.scores[pkey(num)]);
 const label = (num) => `${pad(num)} 號 ${studentByNum.get(num)?.name ?? ""}`;
 
 // ---------------------------------------------------------------
@@ -83,7 +84,16 @@ function show(name) {
 // 身份
 // ---------------------------------------------------------------
 function loadSavedRater() {
-  try { return JSON.parse(localStorage.getItem(LS_RATER)); } catch { return null; }
+  try {
+    const r = JSON.parse(localStorage.getItem(LS_RATER));
+    if (!r) return null;
+    if (!r.custom) {
+      const list = r.role === "teacher" ? TEACHERS : STUDENTS;
+      const hit = list.find((p) => p.num === r.num && p.name === r.name);
+      if (!hit) { localStorage.removeItem(LS_RATER); return null; }
+    }
+    return r;
+  } catch { return null; }
 }
 
 function bindIdentity() {
@@ -174,7 +184,7 @@ function renderWho() {
 function setCurrent(num) {
   state.current = num;
   const saved = state.scores[pkey(num)];
-  state.sel = saved ? [...saved.d] : Array(N_DIMS).fill(null);
+  state.sel = validScore(saved) ? [...saved.d] : Array(N_DIMS).fill(null);
 }
 
 function goTo(num) {

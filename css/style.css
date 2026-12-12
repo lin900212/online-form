@@ -156,14 +156,14 @@ body.app { height: 100vh; height: 100dvh; display: flex; flex-direction: column;
 .scale-legend span { white-space: nowrap; }
 .scale-legend b { color: var(--text); }
 
-.dims { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: clamp(5px, 1dvh, 10px); }
-.dim { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); padding: 6px 10px 8px; border-left: 4px solid transparent; }
+.dims { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: clamp(4px, 0.8dvh, 8px); }
+.dim { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); padding: 5px 10px 6px; border-left: 4px solid transparent; }
 .dim.dim-done { border-left-color: var(--primary); }
-.dim-head { display: flex; gap: 6px; align-items: baseline; margin-bottom: 5px; min-width: 0; font-size: clamp(12px, 3.4vw, 14.5px); white-space: nowrap; overflow: hidden; }
+.dim-head { display: flex; gap: 6px; align-items: baseline; margin-bottom: 4px; min-width: 0; font-size: clamp(12px, 3.4vw, 14.5px); white-space: nowrap; overflow: hidden; }
 .dim-head b { white-space: nowrap; flex-shrink: 0; }
 .dim-head .muted { font-size: .84em; white-space: nowrap; min-width: 0; }
 .score-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-.score-btn { border: 2px solid var(--line); background: #fff; border-radius: 10px; height: clamp(36px, 5.8dvh, 52px); padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.score-btn { border: 2px solid var(--line); background: #fff; border-radius: 10px; height: clamp(32px, 5dvh, 46px); padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .score-btn b { font-size: 1.2rem; line-height: 1.1; }
 .score-btn small { display: none; font-size: .72rem; color: var(--muted); }
 .score-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
@@ -224,8 +224,8 @@ body.app { height: 100vh; height: 100dvh; display: flex; flex-direction: column;
   .table { font-size: .82rem; }
   .table th, .table td { padding: 6px 4px; }
 }
-/* 較矮的手機（如 iPhone SE / 瀏覽器工具列佔空間）：維持單行題項＋完整說明，只微調垂直間距 */
-@media (max-width: 899px) and (max-height: 640px) {
+/* 較矮的手機（如 iPhone Chrome 上下工具列）：5 項維持單行題項＋完整說明，一頁免捲動 */
+@media (max-width: 899px) and (max-height: 700px) {
   .score-main { gap: 4px; padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
   .m-progress { padding: 5px 10px 2px; }
   .chip-strip { padding: 4px 4px; }
@@ -234,16 +234,21 @@ body.app { height: 100vh; height: 100dvh; display: flex; flex-direction: column;
   .pc-name { font-size: 1.3rem; }
   .badge { font-size: .72rem; padding: 0 8px; }
   .dims { gap: 4px; }
-  .dim { padding: 4px 10px 6px; }
+  .dim { padding: 4px 10px 5px; }
   .dim-head { margin-bottom: 3px; }
   .score-btn { height: 34px; }
   .score-btn b { font-size: 1.1rem; }
   .submit-bar .btn { padding: 10px; }
 }
-@media (max-width: 899px) and (max-height: 570px) {
+@media (max-width: 899px) and (max-height: 610px) {
+  .topbar-inner { padding: 5px 12px; }
   .presenter-card .badge { display: none; }
-  .score-btn { height: 31px; }
-  .dim { padding: 3px 10px 5px; }
+  .dims { gap: 3px; }
+  .dim { padding: 3px 10px 4px; border-radius: 10px; }
+  .dim-head { margin-bottom: 2px; }
+  .score-btn { height: 28px; border-radius: 8px; }
+  .score-btn b { font-size: 1rem; }
+  .submit-bar .btn { padding: 8px; }
 }
 
 /* =============================================================
@@ -266,11 +271,11 @@ body.app { height: 100vh; height: 100dvh; display: flex; flex-direction: column;
   .nav-arrow:hover:not(:disabled) { background: var(--hover); }
 
   .dims { gap: 0; }
-  .dim { background: none; box-shadow: none; border-radius: 0; border-left: 0; border-bottom: 1px dashed var(--line); padding: 10px 2px; display: grid; grid-template-columns: minmax(180px, 1fr) minmax(320px, 1.4fr); gap: 16px; align-items: center; }
+  .dim { background: none; box-shadow: none; border-radius: 0; border-left: 0; border-bottom: 1px dashed var(--line); padding: 8px 2px; display: grid; grid-template-columns: minmax(180px, 1fr) minmax(320px, 1.4fr); gap: 16px; align-items: center; }
   .dim-head { flex-direction: column; gap: 0; margin: 0; white-space: normal; overflow: visible; font-size: 1rem; }
   .dim-head b { font-size: 1.05rem; }
   .dim-head .muted { white-space: normal; font-size: .82rem; }
-  .score-btn { height: 56px; }
+  .score-btn { height: 50px; }
   .score-btn small { display: block; }
   .score-btn:hover:not(.active) { border-color: #c5d3f3; background: #f7f9fe; }
 
@@ -282,11 +287,11 @@ body.app { height: 100vh; height: 100dvh; display: flex; flex-direction: column;
   .done-card { padding: 24px 28px; }
 }
 @media (min-width: 900px) and (max-height: 720px) {
-  .score-main { padding: 14px 24px; gap: 8px; }
-  .presenter-card { padding: 6px; }
-  .pc-name { font-size: 1.7rem; }
-  .score-btn { height: 48px; }
-  .score-btn b { font-size: 1.1rem; }
-  .score-btn small { font-size: .68rem; }
-  .dim { padding: 6px 2px; }
+  .score-main { padding: 12px 24px; gap: 6px; }
+  .presenter-card { padding: 5px; }
+  .pc-name { font-size: 1.6rem; }
+  .score-btn { height: 42px; }
+  .score-btn b { font-size: 1.05rem; }
+  .score-btn small { font-size: .66rem; }
+  .dim { padding: 5px 2px; }
 }
